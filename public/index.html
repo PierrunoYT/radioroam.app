@@ -66,7 +66,7 @@
         document.documentElement.dataset.theme = theme;
       })();
     </script>
-    <link rel="stylesheet" href="/static/app.css?v=20261025-1">
+    <link rel="stylesheet" href="/static/app.css?v=20261207-1">
   </head>
   <body>
     <div class="ambient ambient-one"></div>
@@ -149,10 +149,10 @@
               <button class="wheel-label menu-button" type="button">MENU</button>
               <button class="wheel-label previous" id="previous" type="button" aria-label="Previous station">◀◀</button>
               <button class="wheel-label next" id="next" type="button" aria-label="Next station">▶▶</button>
-              <button class="wheel-label volume-toggle" id="mute" type="button" aria-label="Mute">−</button>
+              <button class="wheel-label volume-toggle" id="volume-toggle" type="button" aria-label="Volume" aria-expanded="false" aria-controls="volume-bar">−</button>
               <button class="play-button" id="play" type="button" aria-label="Play"><span></span></button>
-              <div class="volume-bar" aria-label="Volume">
-                <span>−</span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.72"><span>+</span>
+              <div class="volume-bar" id="volume-bar" role="group" aria-label="Volume">
+                <button class="volume-mute" id="mute" type="button" aria-label="Mute" aria-pressed="false">−</button><input id="volume" type="range" min="0" max="1" step="0.01" value="0.72" aria-label="Volume level"><span aria-hidden="true">+</span>
               </div>
             </div>
             <div class="dock-slot"></div>

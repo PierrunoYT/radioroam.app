@@ -396,13 +396,27 @@ document.querySelector('.menu-button').addEventListener('click', () => {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 
-document.querySelector('#mute').addEventListener('click', () => {
-  audio.muted = !audio.muted;
-  document.querySelector('#mute').textContent = audio.muted ? '×' : '−';
-  document.querySelector('.volume-bar').classList.toggle('visible');
+// The wheel's lower button opens the volume bar; muting lives inside it, so
+// adjusting the volume no longer requires muting first. Both labels follow
+// the element's real state, whichever control changed it.
+const volumeToggle = document.querySelector('#volume-toggle');
+const muteButton = document.querySelector('#mute');
+volumeToggle.addEventListener('click', () => {
+  const open = document.querySelector('.volume-bar').classList.toggle('visible');
+  volumeToggle.setAttribute('aria-expanded', String(open));
 });
+muteButton.addEventListener('click', () => { audio.muted = !audio.muted; });
 volume.addEventListener('input', () => { audio.volume = Number(volume.value); audio.muted = false; });
+function updateVolumeControls() {
+  const silent = audio.muted || audio.volume === 0;
+  volumeToggle.textContent = silent ? '×' : '−';
+  muteButton.textContent = audio.muted ? '×' : '−';
+  muteButton.setAttribute('aria-pressed', String(audio.muted));
+  muteButton.setAttribute('aria-label', audio.muted ? 'Unmute' : 'Mute');
+}
+audio.addEventListener('volumechange', updateVolumeControls);
 audio.volume = Number(volume.value);
+updateVolumeControls();
 audio.addEventListener('play', () => ipod.classList.add('playing'));
 audio.addEventListener('pause', () => ipod.classList.remove('playing'));
 audio.addEventListener('error', () => {

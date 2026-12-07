@@ -172,6 +172,8 @@ h1 em { font-family: "Fraunces", serif; font-weight: 500; color: var(--orange); 
 .volume-bar { position: absolute; z-index: 4; opacity: 0; pointer-events: none; transition: .2s; width: 150px; bottom: -39px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; color: #8f8f8d; font-size: 10px; }
 .volume-bar.visible { opacity: 1; pointer-events: auto; }
 .volume-bar input { accent-color: var(--orange); width: 115px; height: 3px; }
+.volume-mute { padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.volume-mute[aria-pressed="true"] { color: var(--orange); }
 .dock-slot { width: 45px; height: 4px; background: #b4b5b5; border-radius: 4px; box-shadow: inset 0 1px 2px #777; margin: 8px auto 0; }
 .hint { color: #9a968f; font-size: 9px; letter-spacing: 1.6px; text-transform: uppercase; margin: 21px 0 0; }
 .signal { position: absolute; border: 1px solid rgba(233,93,42,.15); border-radius: 50%; width: 540px; height: 540px; top: 18px; z-index: -1; }
