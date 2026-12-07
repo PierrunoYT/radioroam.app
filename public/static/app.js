@@ -201,13 +201,17 @@ async function browse(category = 'music') {
   }
 }
 
-async function selectStation(index, autoplay = true) {
+function selectStation(index, autoplay = true) {
   const station = stations[index];
   if (!station) return;
   currentIndex = index;
+  return tuneStation(station, autoplay);
+}
+
+async function tuneStation(station, autoplay = true) {
   currentStation = station;
   updatePlayer();
-  document.querySelectorAll('.station').forEach((node, nodeIndex) => node.classList.toggle('active', nodeIndex === index));
+  document.querySelectorAll('.station').forEach((node, nodeIndex) => node.classList.toggle('active', nodeIndex === currentIndex));
 
   document.querySelector('#now-status').textContent = 'TUNING…';
   const request = ++tuneRequest;
@@ -391,6 +395,9 @@ list.addEventListener('error', event => {
 
 playButton.addEventListener('click', () => {
   if (!currentStation) return selectStation(0);
+  // A failed tune leaves nothing loaded; retry the station instead of
+  // surfacing the browser's "no supported sources" error.
+  if (!audio.src && !hls) return tuneStation(currentStation);
   if (audio.paused) {
     shouldBePlaying = true;
     audio.play().catch(error => showToast(error.message));
