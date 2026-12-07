@@ -1,10 +1,8 @@
 {
   "name": "radioroam.app",
   "version": "1.0.0",
-  "description": "Radio Roam is a web-based live radio player with an iPod-inspired interface. It uses the [Radio-Browser](https://www.radio-browser.info/) community directory to discover stations and resolve playable streams, while Cloudflare Pages Functions keep external API requests and stream selection out of the browser.",
-  "main": "index.js",
+  "description": "Radio Roam is a web-based live radio player with an iPod-inspired interface. It uses the Radio-Browser community directory to discover stations and resolve playable streams, while Cloudflare Pages Functions keep external API requests and stream selection out of the browser.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "wrangler pages dev",
     "deploy": "wrangler pages deploy"
   },
@@ -12,14 +10,20 @@
     "type": "git",
     "url": "git+https://github.com/PierrunoYT/radioroam.app.git"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "type": "commonjs",
+  "keywords": [
+    "radio",
+    "internet-radio",
+    "streaming",
+    "radio-browser",
+    "cloudflare-pages"
+  ],
+  "author": "Pierre Bruno <pierrebruno@hotmail.ch>",
+  "license": "MIT",
+  "type": "module",
   "bugs": {
     "url": "https://github.com/PierrunoYT/radioroam.app/issues"
   },
-  "homepage": "https://github.com/PierrunoYT/radioroam.app#readme",
+  "homepage": "https://radioroam.app",
   "devDependencies": {
     "wrangler": "^4.121.0"
   },

@@ -122,3 +122,15 @@ CSP and related security headers.
 - Stream availability and browser codec support vary by station. The app prioritizes HTTPS streams and common MP3, AAC, Ogg, and Opus formats, but some stations may still be unavailable.
 - `/api/stream/<id>` unwraps `.pls`/`.m3u` playlists into the stream URL(s) they list before returning them, since a browser can't play a playlist file directly. `.m3u8` is left alone when it looks like a genuine HLS manifest, since that one **is** playable — the client loads `static/vendor/hls.light.min.js` on demand for browsers without native HLS support (Safari has native support and skips it).
 - The application applies best-effort per-isolate API limits. Cloudflare deployments should also configure platform rate-limiting rules for globally consistent enforcement across Functions isolates.
+
+## Contributing
+
+Bug reports and pull requests are welcome on [GitHub](https://github.com/PierrunoYT/radioroam.app/issues).
+
+## Contact
+
+Pierre Bruno — [pierrebruno@hotmail.ch](mailto:pierrebruno@hotmail.ch)
+
+## License
+
+Released under the [MIT License](LICENSE).

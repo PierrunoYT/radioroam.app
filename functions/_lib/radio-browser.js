@@ -18,7 +18,7 @@ async function get(path, params = {}) {
   for (const host of HOSTS) {
     try {
       const response = await fetch(`${host}/${path.replace(/^\//, '')}?${query}`, {
-        headers: { 'User-Agent': 'RadioRoam/1.0' },
+        headers: { 'User-Agent': 'RadioRoam/1.0 (+https://radioroam.app)' },
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
       // A 404 is a definitive answer about the station, not a sick mirror,
@@ -174,7 +174,7 @@ async function fetchPlaylistText(url) {
   try {
     if (isInternalHost(new URL(url).hostname)) return null;
     const response = await fetch(url, {
-      headers: { 'User-Agent': 'RadioRoam/1.0' },
+      headers: { 'User-Agent': 'RadioRoam/1.0 (+https://radioroam.app)' },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (!response.ok || !response.body) return null;
