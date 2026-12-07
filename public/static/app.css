@@ -87,6 +87,9 @@ button { color: inherit; }
 .theme-toggle .sun-icon { display: none; }
 :root[data-theme="dark"] .theme-toggle .sun-icon { display: block; }
 :root[data-theme="dark"] .theme-toggle .moon-icon { display: none; }
+.github-link { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: var(--button-background); color: inherit; transition: .2s; }
+.github-link:hover { background: var(--surface-solid); transform: translateY(-1px); }
+.github-link svg { width: 17px; height: 17px; fill: currentColor; }
 .favorites-button { border: 1px solid var(--line); background: var(--button-background); border-radius: 999px; padding: 10px 16px; font-size: 12px; font-weight: 600; cursor: pointer; transition: .2s; }
 .favorites-button span { color: var(--orange); margin-right: 6px; }
 .favorites-button:hover { background: var(--surface-solid); transform: translateY(-1px); }
@@ -237,7 +240,7 @@ h1 em { font-family: "Fraunces", serif; font-weight: 500; color: var(--orange); 
   .topbar { height: 72px; }
   .brand { font-size: 18px; gap: 8px; }
   .header-actions { gap: 6px; }
-  .theme-toggle { width: 34px; height: 34px; }
+  .theme-toggle, .github-link { width: 34px; height: 34px; }
   .favorites-button { padding: 8px 11px; font-size: 10px; }
   .hero { gap: 42px; padding: 36px 0 54px; }
   h1 { font-size: clamp(36px, 12vw, 48px); letter-spacing: -2.4px; }
