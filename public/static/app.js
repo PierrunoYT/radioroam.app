@@ -217,9 +217,22 @@ async function selectStation(index, autoplay = true) {
     document.querySelector('#now-status').textContent = 'NOW BROADCASTING';
   } catch (error) {
     if (request !== tuneRequest) return;
+    // The display already shows the new station, so don't leave the previous
+    // station's stream playing (or resumable) underneath it.
+    if (error.name !== 'NotAllowedError') stopAudio();
     document.querySelector('#now-status').textContent = 'OFF AIR';
     showToast(error.name === 'NotAllowedError' ? 'Press play to start listening.' : error.message);
   }
+}
+
+function stopAudio() {
+  teardownHls();
+  streamCandidates = [];
+  streamCandidateIndex = -1;
+  shouldBePlaying = false;
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
 }
 
 // Point the player at a candidate URL, routing HLS manifests through hls.js
