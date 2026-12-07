@@ -244,6 +244,8 @@ function stopAudio() {
   audio.pause();
   audio.removeAttribute('src');
   audio.load();
+  // load() drops the queued 'pause' event, so sync the controls directly.
+  syncPlayState();
 }
 
 // Point the player at a candidate URL, routing HLS manifests through hls.js
@@ -437,14 +439,12 @@ function updateVolumeControls() {
 audio.addEventListener('volumechange', updateVolumeControls);
 audio.volume = Number(volume.value);
 updateVolumeControls();
-audio.addEventListener('play', () => {
-  ipod.classList.add('playing');
-  playButton.setAttribute('aria-label', 'Pause');
-});
-audio.addEventListener('pause', () => {
-  ipod.classList.remove('playing');
-  playButton.setAttribute('aria-label', 'Play');
-});
+function syncPlayState() {
+  ipod.classList.toggle('playing', !audio.paused);
+  playButton.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
+}
+audio.addEventListener('play', syncPlayState);
+audio.addEventListener('pause', syncPlayState);
 audio.addEventListener('error', () => {
   // While hls.js is attached, MSE failures also bubble to this event; its
   // own Hls.Events.ERROR handler already drives cycling, so skip here to
