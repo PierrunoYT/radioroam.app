@@ -22,6 +22,7 @@ let hls = null;
 let hlsLoadPromise = null;
 let tuneRequest = 0;
 let listRequest = 0;
+let showingFavorites = false;
 
 // `.m3u8` HLS streams need MediaSource-based playback; a plain <audio src>
 // can't decode the manifest. Safari plays it natively, so hls.js is only
@@ -149,6 +150,7 @@ function stationNode(station, index) {
 
 function renderStations(items, title = 'On the air', emptyMessage = 'No stations found. Try another search.') {
   listRequest += 1;
+  showingFavorites = false;
   stations = Array.isArray(items) ? items.filter(station => station?.id) : [];
   // Keep prev/next anchored to the playing station within the new list.
   currentIndex = stations.findIndex(station => station.id === currentStation?.id);
@@ -172,6 +174,7 @@ function setLoading() {
   loading.append(document.createElement('span'), document.createElement('span'), document.createElement('span'));
   list.replaceChildren(loading);
   document.querySelector('#results-count').textContent = '';
+  showingFavorites = false;
   return ++listRequest;
 }
 
@@ -322,6 +325,12 @@ function toggleFavorite() {
     showToast('Favorites could not be saved in this browser.');
   }
   updatePlayer();
+  if (showingFavorites) showFavorites();
+}
+
+function showFavorites() {
+  renderStations(favorites, 'Your favorites', 'No favorites yet. Tap the heart on a station to save it.');
+  showingFavorites = true;
 }
 
 function showToast(message) {
@@ -393,7 +402,7 @@ playButton.addEventListener('click', () => {
 document.querySelector('#previous').addEventListener('click', () => step(-1));
 document.querySelector('#next').addEventListener('click', () => step(1));
 favoriteButton.addEventListener('click', toggleFavorite);
-favoritesNav.addEventListener('click', () => renderStations(favorites, 'Your favorites'));
+favoritesNav.addEventListener('click', showFavorites);
 
 document.querySelector('.menu-button').addEventListener('click', () => {
   document.querySelector('#search-input').focus();
