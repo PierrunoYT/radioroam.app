@@ -417,8 +417,14 @@ function updateVolumeControls() {
 audio.addEventListener('volumechange', updateVolumeControls);
 audio.volume = Number(volume.value);
 updateVolumeControls();
-audio.addEventListener('play', () => ipod.classList.add('playing'));
-audio.addEventListener('pause', () => ipod.classList.remove('playing'));
+audio.addEventListener('play', () => {
+  ipod.classList.add('playing');
+  playButton.setAttribute('aria-label', 'Pause');
+});
+audio.addEventListener('pause', () => {
+  ipod.classList.remove('playing');
+  playButton.setAttribute('aria-label', 'Play');
+});
 audio.addEventListener('error', () => {
   // While hls.js is attached, MSE failures also bubble to this event; its
   // own Hls.Events.ERROR handler already drives cycling, so skip here to
