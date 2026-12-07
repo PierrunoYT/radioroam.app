@@ -147,7 +147,7 @@ function stationNode(station, index) {
   return button;
 }
 
-function renderStations(items, title = 'On the air') {
+function renderStations(items, title = 'On the air', emptyMessage = 'No stations found. Try another search.') {
   listRequest += 1;
   stations = Array.isArray(items) ? items.filter(station => station?.id) : [];
   // Keep prev/next anchored to the playing station within the new list.
@@ -157,7 +157,7 @@ function renderStations(items, title = 'On the air') {
   if (!stations.length) {
     const empty = document.createElement('div');
     empty.className = 'empty';
-    empty.textContent = 'No stations found. Try another search.';
+    empty.textContent = emptyMessage;
     list.replaceChildren(empty);
     return;
   }
@@ -188,7 +188,11 @@ async function browse(category = 'music') {
   try {
     const items = await getJson(`/api/browse?category=${encodeURIComponent(category)}`);
     if (request !== listRequest) return;
-    renderStations(items, category === 'local' ? 'Near you' : `${category} radio`);
+    if (category === 'local') {
+      renderStations(items, 'Near you', 'No nearby stations found. Try searching for your city or country.');
+    } else {
+      renderStations(items, `${category} radio`);
+    }
   } catch (error) {
     if (request === listRequest) showError(error.message);
   }
