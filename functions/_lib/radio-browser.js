@@ -373,7 +373,9 @@ export async function browseCategory(category, request) {
   }
 
   const tags = CATEGORY_TAGS[category];
-  const buckets = await Promise.all(tags.map(tag => byTag(tag, 15)));
+  const settled = await Promise.allSettled(tags.map(tag => byTag(tag, 15)));
+  const buckets = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
+  if (!buckets.length) throw settled[0].reason;
   const merged = [];
   const seen = new Set();
   const longest = Math.max(0, ...buckets.map(bucket => bucket.length));
