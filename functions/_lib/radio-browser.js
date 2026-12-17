@@ -137,6 +137,9 @@ export function safeRemoteUrl(value) {
 const PLAYLIST_SUFFIXES = ['.pls', '.m3u', '.m3u8'];
 const MAX_PLAYLIST_BYTES = 64 * 1024;
 const MAX_PLAYLIST_REDIRECTS = 3;
+const MAX_PLAYLIST_ENTRIES = 10;
+const MAX_PLAYLIST_FETCHES = 5;
+const MAX_STREAM_CANDIDATES = 8;
 const HLS_MANIFEST_MARKERS = [
   '#EXT-X-STREAM-INF',
   '#EXT-X-TARGETDURATION',
@@ -234,21 +237,30 @@ function parseM3uEntries(text) {
 }
 
 // Unwrap a `.pls`/`.m3u` playlist into the direct stream(s) it lists.
-export async function resolveStreamCandidates(url, depth = 0) {
+export async function resolveStreamCandidates(url, depth = 0, budget = { fetches: 0 }) {
+  try {
+    if (isInternalHost(new URL(url).hostname)) return [];
+  } catch {
+    return [];
+  }
   const suffix = playlistSuffix(url);
-  if (depth >= 2 || !suffix) return [url];
+  if (depth >= 2 || !suffix || budget.fetches >= MAX_PLAYLIST_FETCHES) return [url];
 
+  budget.fetches += 1;
   const text = await fetchPlaylistText(url);
   if (text === null) return [url];
   if (suffix === '.m3u8' && HLS_MANIFEST_MARKERS.some(marker => text.includes(marker))) return [url];
 
-  const entries = suffix === '.pls' ? parsePlsEntries(text) : parseM3uEntries(text);
+  const entries = (suffix === '.pls' ? parsePlsEntries(text) : parseM3uEntries(text)).slice(0, MAX_PLAYLIST_ENTRIES);
   const resolved = [];
   for (const entry of entries) {
     const candidate = safeRemoteUrl(entry);
     if (!candidate) continue;
-    for (const nested of await resolveStreamCandidates(candidate, depth + 1)) {
-      if (!resolved.includes(nested)) resolved.push(nested);
+    for (const nested of await resolveStreamCandidates(candidate, depth + 1, budget)) {
+      if (!resolved.includes(nested)) {
+        resolved.push(nested);
+        if (resolved.length >= MAX_STREAM_CANDIDATES) return resolved;
+      }
     }
   }
   return resolved.length ? resolved : [url];
