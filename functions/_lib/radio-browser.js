@@ -64,7 +64,8 @@ function toStation(item) {
 
 async function stations(path, params) {
   const payload = await get(path, params);
-  return payload.filter(item => item.stationuuid).map(toStation);
+  if (!Array.isArray(payload)) throw new Error('Radio-Browser returned unexpected payload.');
+  return payload.filter(item => item?.stationuuid).map(toStation);
 }
 
 // Unlike `name` and `state`, Radio-Browser's `country` search param is
