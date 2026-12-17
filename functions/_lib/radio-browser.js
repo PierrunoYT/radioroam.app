@@ -54,7 +54,7 @@ function toStation(item) {
     id: item.stationuuid,
     name: (item.name || 'Unknown station').trim(),
     subtext: subtext || 'Live radio',
-    image: safeRemoteUrl(item.favicon),
+    image: safeHttpsUrl(item.favicon),
     formats: item.codec || null,
     bitrate: item.bitrate || null,
     country: item.country || null,
@@ -133,6 +133,11 @@ export function safeRemoteUrl(value, base) {
   } catch {
     return null;
   }
+}
+
+function safeHttpsUrl(value) {
+  const url = safeRemoteUrl(value);
+  return url && url.startsWith('https://') ? url : null;
 }
 
 // `.pls`/`.m3u` playlists point at a stream rather than being one, which a
