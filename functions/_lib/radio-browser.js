@@ -84,6 +84,7 @@ export async function search(query, limit = 200) {
     stations('json/stations/search', { name: query, limit: perFieldLimit }),
     stations('json/stations/search', { country: titleCase(query), limit: perFieldLimit }),
     stations('json/stations/search', { state: query, limit: perFieldLimit }),
+    stations('json/stations/search', { tag: query.toLowerCase(), limit: perFieldLimit }),
   ]);
   // One flaky field query shouldn't sink the whole search; fail only if all do.
   const results = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
