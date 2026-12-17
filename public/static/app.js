@@ -296,6 +296,9 @@ async function maybePlay() {
 }
 
 async function attachHls(url, request = tuneRequest) {
+  if (location.protocol === 'https:' && new URL(url).protocol === 'http:') {
+    return handleStreamError(request);
+  }
   let Hls;
   try {
     Hls = await loadHlsLibrary();
