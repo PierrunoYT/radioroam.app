@@ -455,7 +455,8 @@ favoritesNav.addEventListener('click', showFavorites);
 
 document.querySelector('.menu-button').addEventListener('click', () => {
   document.querySelector('#search-input').focus();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+  window.scrollTo({ top: 0, behavior });
 });
 
 // The wheel's lower button opens the volume bar; muting lives inside it, so
