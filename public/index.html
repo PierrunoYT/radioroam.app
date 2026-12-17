@@ -75,7 +75,7 @@
     <main class="app-shell">
       <header class="topbar">
         <a class="brand" href="/" aria-label="Radio Roam home">
-          <span class="brand-mark"><i></i><i></i><i></i></span>
+          <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
           <span>Radio<span class="brand-dot"> Roam</span></span>
         </a>
         <p class="tagline">The world on shuffle.</p>
@@ -106,10 +106,10 @@
           </form>
 
           <nav class="categories" aria-label="Station categories">
-            <button class="category active" data-category="music" type="button">Music</button>
-            <button class="category" data-category="talk" type="button">Talk</button>
-            <button class="category" data-category="sports" type="button">Sports</button>
-            <button class="category" data-category="local" type="button">Near me</button>
+            <button class="category active" data-category="music" type="button" aria-pressed="true">Music</button>
+            <button class="category" data-category="talk" type="button" aria-pressed="false">Talk</button>
+            <button class="category" data-category="sports" type="button" aria-pressed="false">Sports</button>
+            <button class="category" data-category="local" type="button" aria-pressed="false">Near me</button>
           </nav>
 
           <div class="results-heading" aria-live="polite" aria-atomic="true">
@@ -129,15 +129,15 @@
             <div class="screen">
               <div class="screen-status">
                 <span id="clock">9:41</span>
-                <span class="on-air"><i></i> LIVE</span>
-                <span class="battery"><i></i></span>
+                <span class="on-air"><i aria-hidden="true"></i> LIVE</span>
+                <span class="battery" aria-hidden="true"><i></i></span>
               </div>
               <div class="art-wrap">
                 <div class="art" id="artwork">
                   <img class="art-image" id="artwork-image" alt="" referrerpolicy="no-referrer">
-                  <span class="art-fallback"><i></i><i></i><i></i><i></i><i></i></span>
+                  <span class="art-fallback" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
                 </div>
-                <button id="favorite-current" class="heart" type="button" aria-label="Favorite current station">♡</button>
+                <button id="favorite-current" class="heart" type="button" aria-label="Favorite current station" aria-pressed="false">♡</button>
               </div>
               <div class="track-info">
                 <p id="now-status">READY TO TUNE IN</p>
@@ -194,7 +194,7 @@
       <footer class="site-footer">
         <div class="footer-intro">
           <a class="brand" href="/" aria-label="Radio Roam home">
-            <span class="brand-mark"><i></i><i></i><i></i></span>
+            <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
             <span>Radio<span class="brand-dot"> Roam</span></span>
           </a>
           <p>Your soundtrack to everywhere.<br>Broadcasting from wherever you are.</p>

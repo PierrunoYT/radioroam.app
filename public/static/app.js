@@ -126,8 +126,10 @@ function initialTile(name = '') {
 }
 
 function stationNode(station, index) {
+  const isCurrent = currentStation?.id === station.id;
   const button = document.createElement('button');
-  button.className = `station${currentStation?.id === station.id ? ' active' : ''}`;
+  button.className = `station${isCurrent ? ' active' : ''}`;
+  if (isCurrent) button.setAttribute('aria-current', 'true');
   button.dataset.index = index;
   button.type = 'button';
 
@@ -157,6 +159,7 @@ function stationNode(station, index) {
 
   const play = document.createElement('span');
   play.className = 'station-play';
+  play.setAttribute('aria-hidden', 'true');
   play.textContent = '▶';
   button.append(copy, play);
   return button;
@@ -227,7 +230,12 @@ function selectStation(index, autoplay = true) {
 async function tuneStation(station, autoplay = true) {
   currentStation = station;
   updatePlayer();
-  document.querySelectorAll('.station').forEach((node, nodeIndex) => node.classList.toggle('active', nodeIndex === currentIndex));
+  document.querySelectorAll('.station').forEach((node, nodeIndex) => {
+    const active = nodeIndex === currentIndex;
+    node.classList.toggle('active', active);
+    if (active) node.setAttribute('aria-current', 'true');
+    else node.removeAttribute('aria-current');
+  });
 
   document.querySelector('#now-status').textContent = 'TUNING…';
   const request = ++tuneRequest;
@@ -343,8 +351,11 @@ function updatePlayer() {
   } else {
     artworkImage.removeAttribute('src');
   }
-  favoriteButton.classList.toggle('active', isFavorite(currentStation.id));
-  favoriteButton.textContent = isFavorite(currentStation.id) ? '♥' : '♡';
+  const favorited = isFavorite(currentStation.id);
+  favoriteButton.classList.toggle('active', favorited);
+  favoriteButton.setAttribute('aria-pressed', String(favorited));
+  favoriteButton.setAttribute('aria-label', favorited ? 'Remove from favorites' : 'Favorite current station');
+  favoriteButton.textContent = favorited ? '♥' : '♡';
 }
 
 function isFavorite(id) { return favorites.some(station => station.id === id); }
@@ -368,7 +379,10 @@ function toggleFavorite() {
 }
 
 function showFavorites() {
-  document.querySelectorAll('.category').forEach(button => button.classList.remove('active'));
+  document.querySelectorAll('.category').forEach(button => {
+    button.classList.remove('active');
+    button.setAttribute('aria-pressed', 'false');
+  });
   renderStations(favorites, 'Your favorites', 'No favorites yet. Tap the heart on a station to save it.');
   showingFavorites = true;
   favoritesNav.classList.add('active');
@@ -401,7 +415,10 @@ document.querySelector('#search-form').addEventListener('submit', async event =>
   event.preventDefault();
   const query = document.querySelector('#search-input').value.trim();
   if (!query) return;
-  document.querySelectorAll('.category').forEach(button => button.classList.remove('active'));
+  document.querySelectorAll('.category').forEach(button => {
+    button.classList.remove('active');
+    button.setAttribute('aria-pressed', 'false');
+  });
   const request = setLoading();
   try {
     const items = await getJson(`/api/search?q=${encodeURIComponent(query)}`);
@@ -414,7 +431,11 @@ document.querySelector('#search-form').addEventListener('submit', async event =>
 document.querySelector('.categories').addEventListener('click', event => {
   const button = event.target.closest('.category');
   if (!button) return;
-  document.querySelectorAll('.category').forEach(item => item.classList.toggle('active', item === button));
+  document.querySelectorAll('.category').forEach(item => {
+    const active = item === button;
+    item.classList.toggle('active', active);
+    item.setAttribute('aria-pressed', String(active));
+  });
   browse(button.dataset.category);
 });
 
