@@ -509,7 +509,7 @@ muteButton.addEventListener('click', () => { audio.muted = !audio.muted; });
 volume.addEventListener('input', () => { audio.volume = Number(volume.value); audio.muted = false; });
 function updateVolumeControls() {
   const silent = audio.muted || audio.volume === 0;
-  volumeToggle.textContent = silent ? '×' : '−';
+  volumeToggle.textContent = silent ? 'MUTE' : 'VOL';
   muteButton.textContent = audio.muted ? '×' : '−';
   muteButton.setAttribute('aria-pressed', String(audio.muted));
   muteButton.setAttribute('aria-label', audio.muted ? 'Unmute' : 'Mute');
