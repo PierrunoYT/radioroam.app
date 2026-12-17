@@ -179,8 +179,8 @@ h1 em { font-family: "Fraunces", serif; font-weight: 500; color: var(--orange); 
 .play-button { width: 96px; height: 96px; border-radius: 50%; border: 1px solid rgba(101,101,101,.2); position: absolute; z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%); background: linear-gradient(145deg, #f8f8f7, #d7d8d7); box-shadow: 1px 2px 5px rgba(0,0,0,.15), inset 1px 1px 2px #fff; cursor: pointer; }
 .play-button span { display: block; width: 0; height: 0; border-top: 10px solid transparent; border-bottom: 10px solid transparent; border-left: 16px solid #777; margin: auto; transform: translateX(2px); }
 .ipod.playing .play-button span { width: 14px; height: 18px; border: 0; border-left: 5px solid #777; border-right: 5px solid #777; transform: none; }
-.volume-bar { position: absolute; z-index: 4; opacity: 0; pointer-events: none; transition: .2s; width: 150px; bottom: -56px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 10px; }
-.volume-bar.visible { opacity: 1; pointer-events: auto; }
+.volume-bar { position: absolute; z-index: 4; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s, visibility .2s; width: 150px; bottom: -56px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 10px; }
+.volume-bar.visible { opacity: 1; visibility: visible; pointer-events: auto; }
 .volume-bar input { accent-color: var(--orange); width: 115px; height: 3px; }
 .volume-mute { padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
 .volume-mute[aria-pressed="true"] { color: var(--orange); }

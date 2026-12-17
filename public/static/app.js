@@ -463,10 +463,26 @@ document.querySelector('.menu-button').addEventListener('click', () => {
 // adjusting the volume no longer requires muting first. Both labels follow
 // the element's real state, whichever control changed it.
 const volumeToggle = document.querySelector('#volume-toggle');
+const volumeBar = document.querySelector('#volume-bar');
 const muteButton = document.querySelector('#mute');
-volumeToggle.addEventListener('click', () => {
-  const open = document.querySelector('.volume-bar').classList.toggle('visible');
+function setVolumeBarOpen(open) {
+  volumeBar.classList.toggle('visible', open);
+  volumeBar.inert = !open;
   volumeToggle.setAttribute('aria-expanded', String(open));
+}
+volumeToggle.addEventListener('click', () => {
+  setVolumeBarOpen(!volumeBar.classList.contains('visible'));
+});
+document.addEventListener('click', event => {
+  if (!volumeBar.classList.contains('visible')) return;
+  if (volumeBar.contains(event.target) || volumeToggle.contains(event.target)) return;
+  setVolumeBarOpen(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !volumeBar.classList.contains('visible')) return;
+  const hadFocus = volumeBar.contains(document.activeElement);
+  setVolumeBarOpen(false);
+  if (hadFocus) volumeToggle.focus();
 });
 muteButton.addEventListener('click', () => { audio.muted = !audio.muted; });
 volume.addEventListener('input', () => { audio.volume = Number(volume.value); audio.muted = false; });
