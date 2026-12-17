@@ -14,11 +14,12 @@ const rateLimits = new Map();
 export class StationNotFound extends Error {}
 
 async function get(path, params = {}) {
-  const query = new URLSearchParams({ ...DEFAULTS, ...params });
+  const query = new URLSearchParams(params).toString();
+  const suffix = query ? `?${query}` : '';
   let lastError = new Error('no hosts configured');
   for (const host of HOSTS) {
     try {
-      const response = await fetch(`${host}/${path.replace(/^\//, '')}?${query}`, {
+      const response = await fetch(`${host}/${path.replace(/^\//, '')}${suffix}`, {
         headers: { 'User-Agent': 'RadioRoam/1.0 (+https://radioroam.app)' },
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
@@ -63,8 +64,8 @@ function toStation(item) {
   };
 }
 
-async function stations(path, params) {
-  const payload = await get(path, params);
+async function stations(path, params = {}) {
+  const payload = await get(path, { ...DEFAULTS, ...params });
   if (!Array.isArray(payload)) throw new Error('Radio-Browser returned unexpected payload.');
   return payload.filter(item => item?.stationuuid).map(toStation);
 }
