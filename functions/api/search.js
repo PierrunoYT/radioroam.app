@@ -10,7 +10,7 @@ export async function onRequestGet({ request }) {
     return jsonResponse({ error: 'Searches must be 100 characters or fewer.' }, 400);
   }
   return apiResponse(
-    () => cached(`search:${query.toLocaleLowerCase()}`, () => search(query), 60_000),
+    () => cached(`search:${query.toLowerCase()}`, () => search(query), 60_000),
     { 'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' },
   );
 }

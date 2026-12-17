@@ -324,7 +324,12 @@ export function rateLimit(request, scope, limit, windowMs = 60_000) {
   if (!entry || now - entry.startedAt >= windowMs) {
     entry = { count: 0, startedAt: now };
     if (!rateLimits.has(key) && rateLimits.size >= MAX_RATE_LIMIT_ENTRIES) {
-      rateLimits.delete(rateLimits.keys().next().value);
+      for (const [existingKey, existing] of rateLimits) {
+        if (now - existing.startedAt >= windowMs) rateLimits.delete(existingKey);
+      }
+      if (rateLimits.size >= MAX_RATE_LIMIT_ENTRIES) {
+        rateLimits.delete(rateLimits.keys().next().value);
+      }
     }
     rateLimits.set(key, entry);
   }
