@@ -121,10 +121,11 @@ export async function getStreamCandidates(stationUuid) {
   return url ? resolveStreamCandidates(url) : [];
 }
 
-export function safeRemoteUrl(value) {
+export function safeRemoteUrl(value, base) {
   if (typeof value !== 'string') return null;
   try {
-    const url = new URL(value.trim());
+    const trimmed = value.trim();
+    const url = base ? new URL(trimmed, base) : new URL(trimmed);
     return ['http:', 'https:'].includes(url.protocol) && url.hostname ? url.href : null;
   } catch {
     return null;
@@ -255,7 +256,7 @@ export async function resolveStreamCandidates(url, depth = 0, budget = { fetches
   const entries = (suffix === '.pls' ? parsePlsEntries(text) : parseM3uEntries(text)).slice(0, MAX_PLAYLIST_ENTRIES);
   const resolved = [];
   for (const entry of entries) {
-    const candidate = safeRemoteUrl(entry);
+    const candidate = safeRemoteUrl(entry, url);
     if (!candidate) continue;
     for (const nested of await resolveStreamCandidates(candidate, depth + 1, budget)) {
       if (!resolved.includes(nested)) {
