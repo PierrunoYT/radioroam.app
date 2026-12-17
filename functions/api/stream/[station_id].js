@@ -13,6 +13,7 @@ export async function onRequestGet({ params, request }) {
       () => getStreamCandidates(params.station_id),
       30_000,
     );
-    return { url: urls[0] || null, urls };
+    if (!urls.length) return jsonResponse({ error: 'No playable stream was found.' }, 404);
+    return { url: urls[0], urls };
   });
 }
