@@ -342,18 +342,39 @@ export async function apiResponse(action) {
   }
 }
 
-// Guess the listener's country from the browser's Accept-Language header.
-// Radio-Browser has no geo-targeted feed, and the edge location's own IP
-// address is useless - it would report the datacenter. The region subtag of
-// the browser locale ("de-CH" -> CH) is imperfect but it at least describes
-// the listener rather than the host.
+// Prefer Cloudflare's geolocated country for the listener's IP, falling back
+// to the highest-weighted BCP 47 region subtag in Accept-Language (e.g. local
+// dev where request.cf.country is absent).
 export function listenerCountryCode(request) {
+  const cfCountry = request.cf?.country;
+  if (typeof cfCountry === 'string' && /^[A-Z]{2}$/i.test(cfCountry)) {
+    const code = cfCountry.toUpperCase();
+    if (code !== 'XX' && code !== 'T1') return code;
+  }
+
   const header = request.headers.get('accept-language') || '';
-  for (const part of header.split(',')) {
-    const tag = part.split(';')[0].trim().replace('_', '-');
-    const subtags = tag.split('-');
-    const region = subtags[subtags.length - 1];
-    if (subtags.length > 1 && /^[a-zA-Z]{2}$/.test(region)) return region.toUpperCase();
+  const ranked = header
+    .split(',')
+    .map((part, index) => {
+      const [rawTag, ...params] = part.split(';');
+      const tag = rawTag.trim().replace(/_/g, '-');
+      let q = 1;
+      for (const param of params) {
+        const match = param.trim().match(/^q=([0-9.]+)$/i);
+        if (match) q = Number(match[1]);
+      }
+      return { tag, q: Number.isFinite(q) ? q : 0, index };
+    })
+    .filter(item => item.tag && item.q > 0)
+    .sort((a, b) => b.q - a.q || a.index - b.index);
+
+  for (const { tag } of ranked) {
+    try {
+      const region = new Intl.Locale(tag).region;
+      if (region && /^[A-Z]{2}$/.test(region)) return region;
+    } catch {
+      // Ignore malformed language tags.
+    }
   }
   return null;
 }
