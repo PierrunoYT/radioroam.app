@@ -112,11 +112,11 @@
             <button class="category" data-category="local" type="button">Near me</button>
           </nav>
 
-          <div class="results-heading">
-            <div><span class="live-dot"></span><span id="results-title">On the air</span></div>
+          <div class="results-heading" aria-live="polite" aria-atomic="true">
+            <div><span class="live-dot" aria-hidden="true"></span><span id="results-title">On the air</span></div>
             <span id="results-count"></span>
           </div>
-          <div class="station-list" id="station-list" aria-live="polite">
+          <div class="station-list" id="station-list">
             <div class="loading-state"><span></span><span></span><span></span></div>
           </div>
         </div>
