@@ -8,6 +8,7 @@ const FETCH_TIMEOUT_MS = 8000;
 const MAX_CACHE_ENTRIES = 512;
 const MAX_RATE_LIMIT_ENTRIES = 4096;
 const cache = new Map();
+const inFlight = new Map();
 const rateLimits = new Map();
 
 export class StationNotFound extends Error {}
@@ -278,17 +279,26 @@ export async function cached(key, produce, ttl = CACHE_TTL_MS) {
   const entry = cache.get(key);
   if (entry && now - entry.at < ttl) return entry.value;
   if (entry) cache.delete(key);
-  const value = await produce();
-  // Don't cache an empty result. Radio-Browser occasionally answers a tag
-  // query with nothing, and storing that would leave a category looking
-  // broken for the full TTL rather than for one request.
-  if (value && (!Array.isArray(value) || value.length)) {
-    if (!cache.has(key) && cache.size >= MAX_CACHE_ENTRIES) {
-      cache.delete(cache.keys().next().value);
+  if (inFlight.has(key)) return inFlight.get(key);
+
+  const pending = (async () => {
+    const value = await produce();
+    // Don't cache an empty result. Radio-Browser occasionally answers a tag
+    // query with nothing, and storing that would leave a category looking
+    // broken for the full TTL rather than for one request.
+    if (value && (!Array.isArray(value) || value.length)) {
+      if (!cache.has(key) && cache.size >= MAX_CACHE_ENTRIES) {
+        cache.delete(cache.keys().next().value);
+      }
+      cache.set(key, { at: Date.now(), value });
     }
-    cache.set(key, { at: now, value });
-  }
-  return value;
+    return value;
+  })().finally(() => {
+    inFlight.delete(key);
+  });
+
+  inFlight.set(key, pending);
+  return pending;
 }
 
 export function jsonResponse(body, status = 200, headers = {}) {
