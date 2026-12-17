@@ -65,6 +65,8 @@ body::before {
 
 button, input { font: inherit; }
 button { color: inherit; }
+a:focus-visible, button:focus-visible, input[type="range"]:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+.station:focus-visible { outline-offset: -2px; }
 .app-shell { width: min(1180px, calc(100% - 48px)); margin: 0 auto; position: relative; z-index: 2; }
 
 .topbar {
