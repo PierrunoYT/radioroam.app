@@ -136,6 +136,7 @@ export function safeRemoteUrl(value) {
 // must be left untouched for the client's HLS support to load.
 const PLAYLIST_SUFFIXES = ['.pls', '.m3u', '.m3u8'];
 const MAX_PLAYLIST_BYTES = 64 * 1024;
+const MAX_PLAYLIST_REDIRECTS = 3;
 const HLS_MANIFEST_MARKERS = [
   '#EXT-X-STREAM-INF',
   '#EXT-X-TARGETDURATION',
@@ -161,23 +162,44 @@ function isInternalHost(hostname) {
     return true;
   }
   if (host.includes(':')) {
-    return host === '::1' || host === '::' || /^(fc|fd|fe80)/.test(host) || host.startsWith('::ffff:');
+    return host === '::1' || host === '::' || /^(fc|fd|fe[89ab])/.test(host) || host.startsWith('::ffff:');
   }
   const octets = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
   if (!octets) return false;
   const [a, b] = [Number(octets[1]), Number(octets[2])];
-  return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+    (a === 100 && b >= 64 && b <= 127) || (a === 198 && (b === 18 || b === 19));
 }
 
 async function fetchPlaylistText(url) {
   try {
-    if (isInternalHost(new URL(url).hostname)) return null;
-    const response = await fetch(url, {
-      headers: { 'User-Agent': 'RadioRoam/1.0 (+https://radioroam.app)' },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
-    if (!response.ok || !response.body) return null;
+    let current = url;
+    let response = null;
+    for (let redirects = 0; redirects <= MAX_PLAYLIST_REDIRECTS; redirects += 1) {
+      if (isInternalHost(new URL(current).hostname)) return null;
+      response = await fetch(current, {
+        headers: { 'User-Agent': 'RadioRoam/1.0 (+https://radioroam.app)' },
+        redirect: 'manual',
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      if (response.status >= 300 && response.status < 400) {
+        const location = response.headers.get('location');
+        response.body?.cancel().catch(() => {});
+        if (!location || redirects === MAX_PLAYLIST_REDIRECTS) return null;
+        let next;
+        try {
+          next = safeRemoteUrl(new URL(location, current).href);
+        } catch {
+          return null;
+        }
+        if (!next) return null;
+        current = next;
+        continue;
+      }
+      break;
+    }
+    if (!response?.ok || !response.body) return null;
     const reader = response.body.getReader();
     const chunks = [];
     let total = 0;
