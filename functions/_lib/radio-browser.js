@@ -339,13 +339,13 @@ export function rateLimit(request, scope, limit, windowMs = 60_000) {
   );
 }
 
-export async function apiResponse(action) {
+export async function apiResponse(action, headers = {}) {
   try {
     const result = await action();
     if (result && typeof result === 'object' && !Array.isArray(result) && !result.url) {
       return jsonResponse({ error: 'No playable stream was found.' }, 404);
     }
-    return jsonResponse(result);
+    return jsonResponse(result, 200, headers);
   } catch (error) {
     if (error instanceof StationNotFound) {
       return jsonResponse({ error: 'That station is no longer listed.' }, 404);

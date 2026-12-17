@@ -18,10 +18,8 @@ export async function onRequestGet({ request }) {
 
   // "Local" varies per listener, so it's keyed by the country we inferred.
   const key = `browse:${category}:${category === 'local' ? listenerCountryCode(request) : ''}`;
-  const response = await apiResponse(() => cached(key, () => browseCategory(category, request)));
-  if (category === 'local') {
-    response.headers.set('cache-control', 'private, no-store');
-    response.headers.set('vary', 'Accept-Language');
-  }
-  return response;
+  const headers = category === 'local'
+    ? { 'cache-control': 'private, no-store', vary: 'Accept-Language' }
+    : { 'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' };
+  return apiResponse(() => cached(key, () => browseCategory(category, request)), headers);
 }
