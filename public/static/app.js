@@ -3,6 +3,7 @@ const ipod = document.querySelector('.ipod');
 const list = document.querySelector('#station-list');
 const playButton = document.querySelector('#play');
 const artwork = document.querySelector('#artwork');
+const artworkImage = document.querySelector('#artwork-image');
 const favoriteButton = document.querySelector('#favorite-current');
 const favoritesNav = document.querySelector('#favorites-button');
 const volume = document.querySelector('#volume');
@@ -66,7 +67,9 @@ function loadFavorites() {
       localStorage.getItem('radio-player-favorites') ||
       '[]'
     );
-    return Array.isArray(value) ? value.filter(station => station && typeof station === 'object') : [];
+    return Array.isArray(value)
+      ? value.filter(station => station && typeof station === 'object' && typeof station.id === 'string' && station.id)
+      : [];
   } catch {
     return [];
   }
@@ -97,6 +100,16 @@ function safeRemoteUrl(value) {
   }
 }
 
+function safeImageUrl(value) {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 // Around a third of stations publish no artwork, so build a stable stand-in
 // from the name: its first character over a hue derived from the whole string,
 // which keeps the same station the same color every time it's listed.
@@ -118,13 +131,14 @@ function stationNode(station, index) {
   button.dataset.index = index;
   button.type = 'button';
 
-  const imageUrl = safeRemoteUrl(station.image);
+  const imageUrl = safeImageUrl(station.image);
   if (imageUrl) {
     const image = document.createElement('img');
     image.className = 'station-image';
     image.src = imageUrl;
     image.alt = '';
     image.loading = 'lazy';
+    image.referrerPolicy = 'no-referrer';
     image.dataset.name = String(station.name || '');
     button.append(image);
   } else {
@@ -151,11 +165,13 @@ function stationNode(station, index) {
 function renderStations(items, title = 'On the air', emptyMessage = 'No stations found. Try another search.') {
   listRequest += 1;
   showingFavorites = false;
+  favoritesNav.classList.remove('active');
+  favoritesNav.setAttribute('aria-pressed', 'false');
   stations = Array.isArray(items) ? items.filter(station => station?.id) : [];
   // Keep prev/next anchored to the playing station within the new list.
   currentIndex = stations.findIndex(station => station.id === currentStation?.id);
   document.querySelector('#results-title').textContent = title;
-  document.querySelector('#results-count').textContent = `${stations.length} stations`;
+  document.querySelector('#results-count').textContent = `${stations.length} ${stations.length === 1 ? 'station' : 'stations'}`;
   if (!stations.length) {
     const empty = document.createElement('div');
     empty.className = 'empty';
@@ -224,8 +240,9 @@ async function tuneStation(station, autoplay = true) {
     if (!streamCandidates.length) throw new Error('No playable stream was found.');
     streamCandidateIndex = 0;
     shouldBePlaying = autoplay;
-    await setSource(streamCandidates[streamCandidateIndex]);
-    document.querySelector('#now-status').textContent = 'NOW BROADCASTING';
+    await setSource(streamCandidates[streamCandidateIndex], request);
+    if (request !== tuneRequest) return;
+    if (!autoplay) document.querySelector('#now-status').textContent = 'READY TO PLAY';
   } catch (error) {
     if (request !== tuneRequest) return;
     // The display already shows the new station, so don't leave the previous
@@ -250,10 +267,10 @@ function stopAudio() {
 
 // Point the player at a candidate URL, routing HLS manifests through hls.js
 // (or Safari's native support) and everything else straight to <audio src>.
-async function setSource(url) {
+async function setSource(url, request = tuneRequest) {
   teardownHls();
   if (isHlsUrl(url) && !audio.canPlayType('application/vnd.apple.mpegurl')) {
-    return attachHls(url);
+    return attachHls(url, request);
   }
   audio.src = url;
   return maybePlay();
@@ -270,46 +287,62 @@ async function maybePlay() {
   }
 }
 
-async function attachHls(url) {
+async function attachHls(url, request = tuneRequest) {
   let Hls;
   try {
     Hls = await loadHlsLibrary();
   } catch {
     Hls = null;
   }
-  if (!Hls?.isSupported()) return handleStreamError();
+  if (request !== tuneRequest) return;
+  if (!Hls?.isSupported()) return handleStreamError(request);
 
   // Demuxing on a worker needs `worker-src blob:` in the CSP; running it on
   // the main thread avoids that extra policy surface for this niche path.
   hls = new Hls({ enableWorker: false });
   hls.on(Hls.Events.ERROR, (_event, data) => {
-    if (data.fatal) handleStreamError();
+    if (data.fatal && request === tuneRequest) handleStreamError(request);
   });
   hls.loadSource(url);
   hls.attachMedia(audio);
   return maybePlay();
 }
 
-function handleStreamError() {
+function handleStreamError(request = tuneRequest) {
+  if (request !== tuneRequest) return;
   ipod.classList.remove('playing');
   teardownHls();
   if (streamCandidateIndex + 1 >= streamCandidates.length) {
+    stopAudio();
     document.querySelector('#now-status').textContent = 'UNSUPPORTED STREAM';
     showToast('This station has no browser-compatible stream. Try another station.');
     return;
   }
   streamCandidateIndex += 1;
   document.querySelector('#now-status').textContent = 'TRYING ANOTHER SIGNAL…';
-  setSource(streamCandidates[streamCandidateIndex]).catch(() => {});
+  setSource(streamCandidates[streamCandidateIndex], request).catch(() => {});
 }
+
+artworkImage.addEventListener('load', () => {
+  if (artworkImage.getAttribute('src')) artwork.classList.add('has-image');
+});
+artworkImage.addEventListener('error', () => {
+  artwork.classList.remove('has-image');
+  artworkImage.removeAttribute('src');
+});
 
 function updatePlayer() {
   if (!currentStation) return;
   document.querySelector('#now-name').textContent = currentStation.name;
   document.querySelector('#now-subtext').textContent = currentStation.subtext || currentStation.formats || 'Live radio';
-  const imageUrl = safeRemoteUrl(currentStation.image);
-  artwork.style.backgroundImage = imageUrl ? `url("${imageUrl}")` : '';
-  artwork.classList.toggle('has-image', Boolean(imageUrl));
+  const imageUrl = safeImageUrl(currentStation.image);
+  artwork.classList.remove('has-image');
+  if (imageUrl) {
+    artworkImage.src = imageUrl;
+    if (artworkImage.complete && artworkImage.naturalWidth > 0) artwork.classList.add('has-image');
+  } else {
+    artworkImage.removeAttribute('src');
+  }
   favoriteButton.classList.toggle('active', isFavorite(currentStation.id));
   favoriteButton.textContent = isFavorite(currentStation.id) ? '♥' : '♡';
 }
@@ -335,8 +368,11 @@ function toggleFavorite() {
 }
 
 function showFavorites() {
+  document.querySelectorAll('.category').forEach(button => button.classList.remove('active'));
   renderStations(favorites, 'Your favorites', 'No favorites yet. Tap the heart on a station to save it.');
   showingFavorites = true;
+  favoritesNav.classList.add('active');
+  favoritesNav.setAttribute('aria-pressed', 'true');
 }
 
 function showToast(message) {
@@ -396,7 +432,10 @@ list.addEventListener('error', event => {
 }, true);
 
 playButton.addEventListener('click', () => {
-  if (!currentStation) return selectStation(0);
+  if (!currentStation) {
+    if (!stations.length) return showToast('Choose a station first.');
+    return selectStation(0);
+  }
   // A failed tune leaves nothing loaded; retry the station instead of
   // surfacing the browser's "no supported sources" error.
   if (!audio.src && !hls) return tuneStation(currentStation);
@@ -404,6 +443,7 @@ playButton.addEventListener('click', () => {
     shouldBePlaying = true;
     audio.play().catch(error => showToast(error.message));
   } else {
+    tuneRequest += 1;
     shouldBePlaying = false;
     audio.pause();
   }
@@ -444,13 +484,25 @@ function syncPlayState() {
   playButton.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
 }
 audio.addEventListener('play', syncPlayState);
-audio.addEventListener('pause', syncPlayState);
+audio.addEventListener('playing', () => {
+  syncPlayState();
+  if (currentStation) document.querySelector('#now-status').textContent = 'NOW BROADCASTING';
+});
+audio.addEventListener('waiting', () => {
+  if (currentStation && shouldBePlaying) document.querySelector('#now-status').textContent = 'TUNING…';
+});
+audio.addEventListener('pause', () => {
+  syncPlayState();
+  if (currentStation && !shouldBePlaying && (audio.src || hls)) {
+    document.querySelector('#now-status').textContent = 'PAUSED';
+  }
+});
 audio.addEventListener('error', () => {
   // While hls.js is attached, MSE failures also bubble to this event; its
   // own Hls.Events.ERROR handler already drives cycling, so skip here to
   // avoid double-advancing streamCandidateIndex for the same failure.
   if (!audio.src || hls) return;
-  handleStreamError();
+  handleStreamError(tuneRequest);
 });
 
 function updateClock() {
