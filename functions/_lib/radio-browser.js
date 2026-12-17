@@ -1,10 +1,14 @@
 // Client for the Radio-Browser directory API, ported from the Flask app's
 // RadioBrowserAPI so the Pages Functions serve the same shape of data.
 
-const HOSTS = ['https://all.api.radio-browser.info', 'https://de1.api.radio-browser.info'];
+const HOSTS = [
+  'https://all.api.radio-browser.info',
+  'https://de1.api.radio-browser.info',
+  'https://fi1.api.radio-browser.info',
+];
 const DEFAULTS = { hidebroken: 'true', order: 'clickcount', reverse: 'true' };
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const FETCH_TIMEOUT_MS = 8000;
+const FETCH_TIMEOUT_MS = 6000;
 const MAX_CACHE_ENTRIES = 512;
 const MAX_RATE_LIMIT_ENTRIES = 4096;
 const cache = new Map();
