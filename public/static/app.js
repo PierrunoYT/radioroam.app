@@ -342,6 +342,18 @@ artworkImage.addEventListener('error', () => {
   artworkImage.removeAttribute('src');
 });
 
+function updateMediaSession(imageUrl) {
+  if (!('mediaSession' in navigator) || !currentStation) return;
+  if (typeof MediaMetadata === 'function') {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: String(currentStation.name || 'Radio Roam'),
+      artist: String(currentStation.subtext || currentStation.formats || 'Live radio'),
+      album: 'Radio Roam',
+      artwork: imageUrl ? [{ src: imageUrl }] : [],
+    });
+  }
+}
+
 function updatePlayer() {
   if (!currentStation) return;
   document.querySelector('#now-name').textContent = currentStation.name;
@@ -359,6 +371,7 @@ function updatePlayer() {
   favoriteButton.setAttribute('aria-pressed', String(favorited));
   favoriteButton.setAttribute('aria-label', favorited ? 'Remove from favorites' : 'Favorite current station');
   favoriteButton.textContent = favorited ? '♥' : '♡';
+  updateMediaSession(imageUrl);
 }
 
 function isFavorite(id) { return favorites.some(station => station.id === id); }
@@ -523,6 +536,36 @@ updateVolumeControls();
 function syncPlayState() {
   ipod.classList.toggle('playing', !audio.paused);
   playButton.setAttribute('aria-label', audio.paused ? 'Play' : 'Pause');
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
+  }
+}
+
+if ('mediaSession' in navigator) {
+  const handlers = {
+    play: () => {
+      if (!currentStation) {
+        if (stations.length) selectStation(0);
+        return;
+      }
+      if (!audio.src && !hls) {
+        tuneStation(currentStation);
+        return;
+      }
+      shouldBePlaying = true;
+      audio.play().catch(error => showToast(error.message));
+    },
+    pause: () => {
+      tuneRequest += 1;
+      shouldBePlaying = false;
+      audio.pause();
+    },
+    previoustrack: () => step(-1),
+    nexttrack: () => step(1),
+  };
+  for (const [action, handler] of Object.entries(handlers)) {
+    try { navigator.mediaSession.setActionHandler(action, handler); } catch { /* unsupported action */ }
+  }
 }
 audio.addEventListener('play', syncPlayState);
 audio.addEventListener('playing', () => {
