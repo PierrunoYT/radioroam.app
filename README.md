@@ -67,7 +67,8 @@ The Pages Functions expose these endpoints to the frontend:
 
 | Endpoint | Description |
 | --- | --- |
-| `GET /` | Serve the player interface |
+| `GET /` | Serve the player interface, with genre links generated from `functions/_lib/genres.js` |
+| `GET /sitemap.xml` | Sitemap generated from the static pages and `functions/_lib/genres.js` |
 | `GET /api/search?q=<query>` | Search for radio stations |
 | `GET /radio/<genre>` | Genre landing page (e.g. `/radio/jazz`) with server-rendered stations, its own title, description, and structured data |
 | `GET /api/browse?category=<category>` | Browse `music`, `talk`, `sports`, or `local` stations; `local` takes optional rounded `lat` and `lon` parameters |
@@ -92,6 +93,8 @@ radioroam.app/
     ├── _lib/stations.js    # Browsing, caching, and stream resolution
     ├── _lib/tunein.js      # TuneIn discovery and stream metadata
     ├── _lib/genres.js      # Genre landing pages: slugs, TuneIn genre IDs, descriptions
+    ├── index.js            # Renders / from index.html with generated genre links
+    ├── sitemap.xml.js      # Generates /sitemap.xml
     ├── radio/[genre].js    # Renders /radio/<genre> from index.html
     └── api/
         ├── search.js

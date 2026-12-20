@@ -1,15 +1,11 @@
 // /radio/<genre> landing pages: the player shell from index.html with
 // genre-specific metadata and a server-rendered station list, so crawlers
 // see real station names and listeners can play straight away.
-import { GENRES_BY_SLUG } from '../_lib/genres.js';
+import { escapeHtml, GENRES_BY_SLUG, rewrittenHeaders, withGenreLinks } from '../_lib/genres.js';
 import { browseGenre, cached } from '../_lib/stations.js';
 
 const ORIGIN = 'https://radioroam.app';
 const MAX_JSON_LD_STATIONS = 30;
-
-function escapeHtml(value) {
-  return String(value).replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`);
-}
 
 // JSON inside <script> must not be able to close the element.
 function scriptJson(value) {
@@ -109,7 +105,7 @@ export async function onRequestGet({ params, request, env }) {
     `data-title="${escapeHtml(label)}">${stations.length ? scriptJson(stations) : ''}</script>`;
 
   const shell = await env.ASSETS.fetch(new URL('/', request.url));
-  const page = new HTMLRewriter()
+  const page = withGenreLinks(new HTMLRewriter(), genre.slug)
     .on('title', { element: element => element.setInnerContent(title) })
     .on('meta[name="description"]', setContent(genre.description))
     .on('link[rel="canonical"]', { element: element => element.setAttribute('href', url) })
@@ -135,14 +131,10 @@ export async function onRequestGet({ params, request, env }) {
     .on('#results-title', { element: element => element.setInnerContent(label) })
     .on('#results-count', { element: element => element.setInnerContent(stations.length ? count : '') })
     .on('#station-list', { element: element => element.setInnerContent(listHtml, { html: true }) })
-    .on(`a.genre-link[href="/radio/${genre.slug}"]`, {
-      element: element => element.setAttribute('aria-current', 'page'),
-    })
     .on('script[src^="/static/app.js"]', { element: element => element.before(embedded, { html: true }) })
     .transform(shell);
 
-  const headers = new Headers(page.headers);
-  headers.set('content-type', 'text/html; charset=utf-8');
+  const headers = rewrittenHeaders(page);
   headers.set('cache-control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
   return new Response(page.body, { status: 200, headers });
 }

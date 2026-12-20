@@ -38,3 +38,38 @@ export const GENRES = [
 ];
 
 export const GENRES_BY_SLUG = new Map(GENRES.map(genre => [genre.slug, genre]));
+
+// Headings for each `group`, in display order.
+const GROUP_HEADINGS = [['Music', 'Music'], ['Talk', 'News & talk']];
+
+export function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => `&#${character.charCodeAt(0)};`);
+}
+
+// The "Browse by genre" link lists, marking the current page's genre.
+export function genreLinksHtml(currentSlug = null) {
+  return GROUP_HEADINGS.map(([group, heading]) => {
+    const links = GENRES.filter(genre => genre.group === group).map(genre => {
+      const current = genre.slug === currentSlug ? ' aria-current="page"' : '';
+      return `<li><a class="genre-link" href="/radio/${genre.slug}"${current}>${escapeHtml(genre.name)} radio</a></li>`;
+    });
+    return `<div><h3>${escapeHtml(heading)}</h3><ul aria-label="${escapeHtml(heading)} genres">${links.join('')}</ul></div>`;
+  }).join('');
+}
+
+// Fills the empty `[data-genre-links]` container in index.html.
+export function withGenreLinks(rewriter, currentSlug = null) {
+  return rewriter.on('[data-genre-links]', {
+    element: element => element.setInnerContent(genreLinksHtml(currentSlug), { html: true }),
+  });
+}
+
+// Headers for HTML rewritten from a static asset: the asset's ETag and
+// length no longer describe the body.
+export function rewrittenHeaders(source) {
+  const headers = new Headers(source.headers);
+  headers.delete('etag');
+  headers.delete('content-length');
+  headers.set('content-type', 'text/html; charset=utf-8');
+  return headers;
+}
