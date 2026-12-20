@@ -1,6 +1,7 @@
-// Search uses TuneIn's structured JSON profiles API; categories and the local
-// feed use the OPML browse tree. Streams resolve lazily.
+// Search and the local feed use TuneIn's structured JSON API; categories use
+// the OPML browse tree. Streams resolve lazily.
 const API_URL = 'https://api.tunein.com/profiles';
+const LOCAL_URL = 'https://api.tunein.com/categories/local';
 const BROWSE_URL = 'https://opml.radiotime.com/Browse.ashx';
 const TUNE_URL = 'https://opml.radiotime.com/Tune.ashx';
 const FETCH_TIMEOUT_MS = 6000;
@@ -102,13 +103,13 @@ export async function searchTuneIn(query, limit = 60) {
 }
 
 export async function getTuneInLocalStations(latitude, longitude, limit = 120) {
-  const payload = await getJson(BROWSE_URL, {
-    c: 'local',
+  const payload = await getJson(LOCAL_URL, {
     latlon: `${latitude},${longitude}`,
-    render: 'json',
+    version: '1.3',
   });
+  // Same item shape as search, so the live/free/playable filter applies too.
   const stations = [];
-  collectStations(payload?.body, stations, toOpmlStation);
+  collectStations(payload?.Items, stations, toStation);
   return stations.slice(0, limit);
 }
 

@@ -41,13 +41,13 @@ denied or unavailable, the Pages Function uses Cloudflare's IP-based
 | --- | --- |
 | TuneIn `api.tunein.com/profiles` | Station search |
 | TuneIn `opml.radiotime.com/Browse.ashx?c=<category>` | Genre listings behind the music, talk, and sports buttons |
-| TuneIn `opml.radiotime.com/Browse.ashx?c=local&latlon=<lat,lon>` | Stations around the listener's permitted location |
+| TuneIn `api.tunein.com/categories/local?latlon=<lat,lon>` | Stations around the listener's permitted location |
 | TuneIn `opml.radiotime.com/Tune.ashx` | Lazily resolve the selected station's stream candidates |
 
 TuneIn discovery uses `profiles?fullTextSearch=true&filter=s&version=1.3`, which
 returns structured station entries rather than a mixture of stations, shows, and
 podcasts. Only live, free, playable station entries are included. **Near me**
-instead uses `Browse.ashx?c=local` with coordinates rounded to two decimal places
+instead uses `categories/local` with coordinates rounded to two decimal places
 (roughly one kilometer). The browser requests location access only after the
 listener selects that category, and exact GPS coordinates never leave the browser.
 Stream URLs are not fetched during search; the resolver calls `Tune.ashx` only
