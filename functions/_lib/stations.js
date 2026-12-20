@@ -40,8 +40,11 @@ export async function getStreamCandidates(stationId) {
   if (!stationId.startsWith('tunein-')) throw new StationNotFound(stationId);
   const urls = await getTuneInStreamUrls(stationId.slice('tunein-'.length));
   const resolved = [];
-  for (const url of urls) {
-    for (const candidate of await resolveStreamCandidates(url)) {
+  // One budget for the whole station keeps playlist fetches bounded no matter
+  // how many URLs TuneIn returns.
+  const budget = { fetches: 0 };
+  for (const url of urls.slice(0, MAX_STREAM_CANDIDATES)) {
+    for (const candidate of await resolveStreamCandidates(url, 0, budget)) {
       if (!resolved.includes(candidate)) resolved.push(candidate);
       if (resolved.length >= MAX_STREAM_CANDIDATES) return resolved;
     }
