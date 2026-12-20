@@ -1,6 +1,13 @@
 // TuneIn is the station directory. This module holds provider-neutral pieces:
 // stream resolution, caching, rate limiting, and JSON responses.
-import { getTuneInCategoryStations, getTuneInLocalStations, getTuneInStreamUrls, searchTuneIn } from './tunein.js';
+import { GENRES_BY_SLUG } from './genres.js';
+import {
+  getTuneInCategoryStations,
+  getTuneInGenreStations,
+  getTuneInLocalStations,
+  getTuneInStreamUrls,
+  searchTuneIn,
+} from './tunein.js';
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 6000;
@@ -306,4 +313,9 @@ export async function browseCategory(category, location) {
 
   // Genre results are interleaved so a category isn't dominated by one genre.
   return interleave(await getTuneInCategoryStations(category), Infinity);
+}
+
+// A single genre behind a /radio/<slug> landing page, up to four pages deep.
+export function browseGenre(slug) {
+  return getTuneInGenreStations(GENRES_BY_SLUG.get(slug).id, 4);
 }

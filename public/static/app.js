@@ -246,6 +246,31 @@ async function browse(category = 'music') {
   }
 }
 
+// Fallback for /radio/<genre> pages rendered without stations.
+async function browseGenre(genre, title) {
+  const request = setLoading();
+  try {
+    const items = await getJson(`/api/browse?genre=${encodeURIComponent(genre)}`);
+    if (request === listRequest) renderStations(items, title);
+  } catch (error) {
+    if (request === listRequest) showError(error.message);
+  }
+}
+
+// /radio/<genre> landing pages embed their server-rendered station list.
+function loadInitialStations() {
+  const initial = document.querySelector('#initial-stations');
+  if (!initial) return browse();
+  const { genre, title } = initial.dataset;
+  try {
+    const items = JSON.parse(initial.textContent || 'null');
+    if (Array.isArray(items) && items.length) return renderStations(items, title);
+  } catch {
+    // Fall through to fetching the genre.
+  }
+  return browseGenre(genre, title);
+}
+
 function selectStation(index, autoplay = true) {
   const station = stations[index];
   if (!station) return;
@@ -620,4 +645,4 @@ function updateClock() {
 }
 updateClock();
 setInterval(updateClock, 30000);
-browse();
+loadInitialStations();

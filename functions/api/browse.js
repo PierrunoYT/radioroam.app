@@ -1,10 +1,12 @@
 import {
   apiResponse,
   browseCategory,
+  browseGenre,
   cached,
   jsonResponse,
   rateLimit,
 } from '../_lib/stations.js';
+import { GENRES_BY_SLUG } from '../_lib/genres.js';
 
 const CATEGORIES = new Set(['music', 'talk', 'sports', 'local']);
 
@@ -13,6 +15,14 @@ export async function onRequestGet({ request }) {
   if (limited) return limited;
 
   const url = new URL(request.url);
+  const genre = url.searchParams.get('genre');
+  if (genre !== null) {
+    if (!GENRES_BY_SLUG.has(genre)) return jsonResponse({ error: 'Unknown genre.' }, 400);
+    return apiResponse(
+      () => cached(`genre:${genre}`, () => browseGenre(genre)),
+      { 'cache-control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600' },
+    );
+  }
   const category = (url.searchParams.get('category') || 'music').toLowerCase();
   if (!CATEGORIES.has(category)) return jsonResponse({ error: 'Unknown category.' }, 400);
 

@@ -69,7 +69,9 @@ The Pages Functions expose these endpoints to the frontend:
 | --- | --- |
 | `GET /` | Serve the player interface |
 | `GET /api/search?q=<query>` | Search for radio stations |
+| `GET /radio/<genre>` | Genre landing page (e.g. `/radio/jazz`) with server-rendered stations, its own title, description, and structured data |
 | `GET /api/browse?category=<category>` | Browse `music`, `talk`, `sports`, or `local` stations; `local` takes optional rounded `lat` and `lon` parameters |
+| `GET /api/browse?genre=<genre>` | Stations for one landing-page genre |
 | `GET /api/stream/<station_id>` | Resolve ordered stream candidates for a station |
 
 API failures are returned as JSON with an `error` field. Invalid input returns `400`, unknown or unplayable stations return `404`, upstream failures return `502`, and upstream timeouts return `504`.
@@ -89,6 +91,8 @@ radioroam.app/
 └── functions/              # Cloudflare Pages Functions
     ├── _lib/stations.js    # Browsing, caching, and stream resolution
     ├── _lib/tunein.js      # TuneIn discovery and stream metadata
+    ├── _lib/genres.js      # Genre landing pages: slugs, TuneIn genre IDs, descriptions
+    ├── radio/[genre].js    # Renders /radio/<genre> from index.html
     └── api/
         ├── search.js
         ├── browse.js

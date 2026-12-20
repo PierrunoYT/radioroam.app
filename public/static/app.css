@@ -197,6 +197,13 @@ h1 em { font-family: "Fraunces", serif; font-weight: 500; color: var(--orange); 
 .footer-bottom a:hover { color: var(--orange); }
 .footer-bottom > span:last-child { justify-self: end; }
 
+.genres { padding: 64px 0 8px; border-top: 1px solid var(--line); }
+.genres h2 { margin: 0 0 24px; font-size: clamp(26px, 3vw, 34px); letter-spacing: -1.2px; line-height: 1.1; font-weight: 600; }
+.genre-groups { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: 28px 36px; }
+.genre-groups h3 { margin: 0 0 12px; font-size: 14px; letter-spacing: -.2px; }
+.genre-groups ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.genre-link { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; color: inherit; font-size: 12px; text-decoration: none; transition: .2s; }
+.genre-link:hover, .genre-link[aria-current="page"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .about { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(32px, 6vw, 90px); padding: 64px 0 72px; border-top: 1px solid var(--line); }
 .about h2 { margin: 0 0 16px; font-size: clamp(26px, 3vw, 34px); letter-spacing: -1.2px; line-height: 1.1; font-weight: 600; }
 .about p:not(.eyebrow) { color: var(--muted); font-size: 13px; line-height: 1.75; margin: 0; }
@@ -222,6 +229,7 @@ h1 em { font-family: "Fraunces", serif; font-weight: 500; color: var(--orange); 
 
 @media (max-width: 900px) {
   .about { grid-template-columns: 1fr; }
+  .genre-groups { grid-template-columns: 1fr; }
   .hero { grid-template-columns: minmax(0, 1fr); padding-top: 42px; }
   .intro { max-width: none; }
   .player-stage { min-width: 0; }

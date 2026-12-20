@@ -62,7 +62,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@1,9..144,500&display=swap">
-    <link rel="stylesheet" href="/static/app.css?v=20261217-1">
+    <link rel="stylesheet" href="/static/app.css?v=20261220-1">
   </head>
   <body>
     <div class="ambient ambient-one"></div>
@@ -162,6 +162,58 @@
         </div>
       </section>
 
+      <!-- Keep in sync with functions/_lib/genres.js. -->
+      <section class="genres" aria-labelledby="genres-title">
+        <p class="eyebrow">Browse by genre</p>
+        <h2 id="genres-title">Live radio for every taste</h2>
+        <div class="genre-groups">
+          <div>
+            <h3>Music</h3>
+            <ul aria-label="Music genres">
+              <li><a class="genre-link" href="/radio/pop">Pop radio</a></li>
+              <li><a class="genre-link" href="/radio/rock">Rock radio</a></li>
+              <li><a class="genre-link" href="/radio/classic-rock">Classic Rock radio</a></li>
+              <li><a class="genre-link" href="/radio/jazz">Jazz radio</a></li>
+              <li><a class="genre-link" href="/radio/smooth-jazz">Smooth Jazz radio</a></li>
+              <li><a class="genre-link" href="/radio/classical">Classical radio</a></li>
+              <li><a class="genre-link" href="/radio/country">Country radio</a></li>
+              <li><a class="genre-link" href="/radio/hip-hop">Hip Hop radio</a></li>
+              <li><a class="genre-link" href="/radio/rnb">R&amp;B radio</a></li>
+              <li><a class="genre-link" href="/radio/soul">Soul radio</a></li>
+              <li><a class="genre-link" href="/radio/electronic">Dance &amp; Electronic radio</a></li>
+              <li><a class="genre-link" href="/radio/house">House radio</a></li>
+              <li><a class="genre-link" href="/radio/techno">Techno radio</a></li>
+              <li><a class="genre-link" href="/radio/ambient">Ambient radio</a></li>
+              <li><a class="genre-link" href="/radio/chill">Chill radio</a></li>
+              <li><a class="genre-link" href="/radio/indie">Indie radio</a></li>
+              <li><a class="genre-link" href="/radio/metal">Metal radio</a></li>
+              <li><a class="genre-link" href="/radio/blues">Blues radio</a></li>
+              <li><a class="genre-link" href="/radio/reggae">Reggae radio</a></li>
+              <li><a class="genre-link" href="/radio/latin">Latin radio</a></li>
+              <li><a class="genre-link" href="/radio/k-pop">K-Pop radio</a></li>
+              <li><a class="genre-link" href="/radio/bollywood">Bollywood radio</a></li>
+              <li><a class="genre-link" href="/radio/world">World Music radio</a></li>
+              <li><a class="genre-link" href="/radio/folk">Folk radio</a></li>
+              <li><a class="genre-link" href="/radio/oldies">Oldies radio</a></li>
+              <li><a class="genre-link" href="/radio/80s">80s radio</a></li>
+              <li><a class="genre-link" href="/radio/90s">90s radio</a></li>
+              <li><a class="genre-link" href="/radio/christian">Christian radio</a></li>
+              <li><a class="genre-link" href="/radio/gospel">Gospel radio</a></li>
+            </ul>
+          </div>
+          <div>
+            <h3>News &amp; talk</h3>
+            <ul aria-label="Talk genres">
+              <li><a class="genre-link" href="/radio/news">News radio</a></li>
+              <li><a class="genre-link" href="/radio/talk">Talk radio</a></li>
+              <li><a class="genre-link" href="/radio/public-radio">Public radio</a></li>
+              <li><a class="genre-link" href="/radio/sports-talk">Sports Talk radio</a></li>
+              <li><a class="genre-link" href="/radio/comedy">Comedy radio</a></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
       <section class="about" aria-labelledby="about-title">
         <div class="about-intro">
           <p class="eyebrow">About Radio Roam</p>
@@ -213,6 +265,6 @@
 
     <audio id="audio" preload="none"></audio>
     <div class="toast" id="toast" role="status"></div>
-    <script src="/static/app.js?v=20261220-3"></script>
+    <script src="/static/app.js?v=20261220-4"></script>
   </body>
 </html>
