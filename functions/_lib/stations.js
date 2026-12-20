@@ -1,13 +1,7 @@
-// Radio-Browser is the primary directory. TuneIn supplements it through the
-// same normalized station shape and uses namespaced IDs for lazy playback.
+// TuneIn is the station directory. This module holds provider-neutral pieces:
+// stream resolution, caching, rate limiting, and JSON responses.
 import { getTuneInLocalStations, getTuneInStreamUrls, searchTuneIn } from './tunein.js';
 
-const HOSTS = [
-  'https://all.api.radio-browser.info',
-  'https://de1.api.radio-browser.info',
-  'https://fi1.api.radio-browser.info',
-];
-const DEFAULTS = { hidebroken: 'true', order: 'clickcount', reverse: 'true' };
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 6000;
 const MAX_CACHE_ENTRIES = 512;
@@ -18,116 +12,16 @@ const rateLimits = new Map();
 
 export class StationNotFound extends Error {}
 
-async function get(path, params = {}) {
-  const query = new URLSearchParams(params).toString();
-  const suffix = query ? `?${query}` : '';
-  let lastError = new Error('no hosts configured');
-  for (const host of HOSTS) {
-    try {
-      const response = await fetch(`${host}/${path.replace(/^\//, '')}${suffix}`, {
-        headers: { 'User-Agent': 'RadioRoam/1.0 (+https://radioroam.app)' },
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      });
-      // A 404 is a definitive answer about the station, not a sick mirror,
-      // so don't waste a retry on the next host.
-      if (response.status === 404) throw new StationNotFound(path);
-      if (!response.ok) throw new Error(`Radio-Browser responded ${response.status}`);
-      return await response.json();
-    } catch (error) {
-      if (error instanceof StationNotFound) throw error;
-      lastError = error;
-    }
-  }
-  throw lastError;
-}
-
-function toStation(item) {
-  const tags = (item.tags || '').split(',').map(tag => tag.trim()).filter(Boolean);
-  const location = item.state || item.country;
-  // Broadcasters publish the same programme at several bitrates, and
-  // Radio-Browser lists each as its own station, so the same name can appear
-  // repeatedly. Leading with the quality makes those tellable apart instead
-  // of looking like accidental duplicates.
-  const quality = [
-    item.bitrate ? `${item.bitrate}k` : '',
-    (item.codec || '').toUpperCase().replace('UNKNOWN', ''),
-  ].filter(Boolean).join(' ');
-  const subtext = [quality, tags.slice(0, 2).join(', '), location].filter(Boolean).join(' · ');
-  // Prefer url_resolved: `url` may point at a playlist the browser can't read.
-  const url = safeRemoteUrl(item.url_resolved || item.url);
-  return {
-    id: item.stationuuid,
-    name: (item.name || 'Unknown station').trim(),
-    subtext: subtext || 'Live radio',
-    image: safeHttpsUrl(item.favicon),
-    formats: item.codec || null,
-    bitrate: item.bitrate || null,
-    country: item.country || null,
-    homepage: safeRemoteUrl(item.homepage),
-    votes: item.votes || 0,
-    url,
-    source: 'radio-browser',
-  };
-}
-
-async function stations(path, params = {}) {
-  const payload = await get(path, { ...DEFAULTS, ...params });
-  if (!Array.isArray(payload)) throw new Error('Radio-Browser returned unexpected payload.');
-  return payload.filter(item => item?.stationuuid).map(toStation);
-}
-
-// Unlike `name` and `state`, Radio-Browser's `country` search param is
-// case-sensitive against the stored country name (e.g. "switzerland" matches
-// nothing, only "Switzerland" does), so title-case the query before using it.
-function titleCase(value) {
-  return value.toLowerCase().replace(/(^|\s)(\S)/gu, (_match, space, letter) => space + letter.toUpperCase());
-}
-
-// Radio-Browser's /search endpoint ANDs every field together, so a plain
-// name search misses stations that only match by country or state (e.g.
-// "Lucerne" or "Switzerland" won't surface Swiss stations whose names don't
-// contain those words). Query name/country/state independently and merge.
-async function searchRadioBrowser(query, limit = 200) {
-  const perFieldLimit = limit * 2;
-  const settled = await Promise.allSettled([
-    stations('json/stations/search', { name: query, limit: perFieldLimit }),
-    stations('json/stations/search', { country: titleCase(query), limit: perFieldLimit }),
-    stations('json/stations/search', { state: query, limit: perFieldLimit }),
-    stations('json/stations/search', { tag: query.toLowerCase(), limit: perFieldLimit }),
-  ]);
-  // One flaky field query shouldn't sink the whole search; fail only if all do.
-  const results = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
-  if (!results.length) throw settled[0].reason;
+// Round-robin buckets so one large bucket cannot crowd out the others.
+function interleave(buckets, limit) {
   const merged = [];
   const seen = new Set();
-  for (const bucket of results) {
-    for (const item of bucket) {
-      if (seen.has(item.id)) continue;
-      seen.add(item.id);
-      merged.push(item);
-    }
-  }
-  merged.sort((a, b) => b.votes - a.votes);
-  return merged.slice(0, limit);
-}
-
-// Round-robin providers so a large result set from one cannot hide the other.
-// Exact-name matches across providers collapse to the Radio-Browser entry;
-// repeated bitrates within one provider remain distinct.
-function mergeStationProviders(buckets, limit) {
-  const merged = [];
-  const seenIds = new Set();
-  const names = new Map();
   const longest = Math.max(0, ...buckets.map(bucket => bucket.length));
   for (let index = 0; index < longest && merged.length < limit; index += 1) {
     for (const bucket of buckets) {
       const item = bucket[index];
-      if (!item || seenIds.has(item.id)) continue;
-      const source = item.source || 'radio-browser';
-      const name = item.name.trim().toLowerCase().replace(/\s+/g, ' ');
-      if (names.has(name) && names.get(name) !== source) continue;
-      seenIds.add(item.id);
-      names.set(name, source);
+      if (!item || seen.has(item.id)) continue;
+      seen.add(item.id);
       merged.push(item);
       if (merged.length >= limit) break;
     }
@@ -135,41 +29,24 @@ function mergeStationProviders(buckets, limit) {
   return merged;
 }
 
-export async function search(query, limit = 200) {
-  const settled = await Promise.allSettled([
-    searchRadioBrowser(query, limit),
-    searchTuneIn(query, Math.min(limit, 80)),
-  ]);
-  const buckets = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
-  if (!buckets.length) throw settled[0].reason;
-  return mergeStationProviders(buckets, limit);
+export function search(query, limit = 100) {
+  return searchTuneIn(query, limit);
 }
 
-export function byTag(tag, limit = 60) {
-  return stations(`json/stations/bytag/${encodeURIComponent(tag)}`, { limit });
-}
-
-// Radio-Browser ranks stations by click count, so this endpoint is both how
-// you get a fresh URL and how you vote for the station. The URL it returns
-// sometimes points at a playlist file rather than raw audio, so unwrap that
-// into the direct stream(s) it lists.
+// TuneIn's stream URLs sometimes point at a playlist file rather than raw
+// audio, so unwrap that into the direct stream(s) it lists.
 export async function getStreamCandidates(stationId) {
-  if (stationId.startsWith('tunein-')) {
-    const urls = await getTuneInStreamUrls(stationId.slice('tunein-'.length));
-    const resolved = [];
-    for (const url of urls) {
-      for (const candidate of await resolveStreamCandidates(url)) {
-        if (!resolved.includes(candidate)) resolved.push(candidate);
-        if (resolved.length >= MAX_STREAM_CANDIDATES) return resolved;
-      }
+  // IDs saved before TuneIn became the only directory can't be resolved.
+  if (!stationId.startsWith('tunein-')) throw new StationNotFound(stationId);
+  const urls = await getTuneInStreamUrls(stationId.slice('tunein-'.length));
+  const resolved = [];
+  for (const url of urls) {
+    for (const candidate of await resolveStreamCandidates(url)) {
+      if (!resolved.includes(candidate)) resolved.push(candidate);
+      if (resolved.length >= MAX_STREAM_CANDIDATES) return resolved;
     }
-    return resolved;
   }
-
-  const data = await get(`json/url/${encodeURIComponent(stationId)}`);
-  if (String(data.ok).toLowerCase() !== 'true') return [];
-  const url = safeRemoteUrl(data.url);
-  return url ? resolveStreamCandidates(url) : [];
+  return resolved;
 }
 
 export function safeRemoteUrl(value, base) {
@@ -181,11 +58,6 @@ export function safeRemoteUrl(value, base) {
   } catch {
     return null;
   }
-}
-
-function safeHttpsUrl(value) {
-  const url = safeRemoteUrl(value);
-  return url && url.startsWith('https://') ? url : null;
 }
 
 // `.pls`/`.m3u` playlists point at a stream rather than being one, which a
@@ -411,55 +283,23 @@ export async function apiResponse(action, headers = {}) {
   }
 }
 
-// Each category maps to the Radio-Browser tags that best represent it.
-// Results for every tag are interleaved so a category isn't dominated by one
-// genre.
-export const CATEGORY_TAGS = {
+// Each category maps to search terms; results for every term are interleaved
+// so a category isn't dominated by one genre.
+const CATEGORY_TAGS = {
   music: ['pop', 'rock', 'jazz', 'electronic', 'classical', 'hip hop'],
   talk: ['talk', 'news', 'public radio', 'comedy'],
   sports: ['sports', 'football', 'basketball'],
 };
 
-async function browseRadioBrowserCategory(category) {
-  const tags = CATEGORY_TAGS[category];
-  const settled = await Promise.allSettled(tags.map(tag => byTag(tag, 15)));
-  const buckets = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
-  if (!buckets.length) throw settled[0].reason;
-  const merged = [];
-  const seen = new Set();
-  const longest = Math.max(0, ...buckets.map(bucket => bucket.length));
-  // Round-robin the per-tag results so the list stays varied.
-  for (let index = 0; index < longest; index += 1) {
-    for (const bucket of buckets) {
-      const item = bucket[index];
-      if (!item || seen.has(item.id)) continue;
-      seen.add(item.id);
-      merged.push(item);
-    }
-  }
-  return merged;
-}
-
-async function browseTuneInCategory(category) {
-  const tags = CATEGORY_TAGS[category] || [];
-  const settled = await Promise.allSettled(tags.map(tag => searchTuneIn(tag, 10)));
-  const buckets = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
-  if (!buckets.length) throw settled[0].reason;
-  return mergeStationProviders(buckets, 40);
-}
-
 export async function browseCategory(category, location) {
-  // Only the local feed needs coordinates; regular discovery stays on the
-  // structured profiles API. The route rounds coordinates before calling us.
+  // The route rounds coordinates before calling us.
   if (category === 'local') {
     return getTuneInLocalStations(location.latitude, location.longitude);
   }
 
-  const settled = await Promise.allSettled([
-    browseRadioBrowserCategory(category),
-    browseTuneInCategory(category),
-  ]);
+  const tags = CATEGORY_TAGS[category];
+  const settled = await Promise.allSettled(tags.map(tag => searchTuneIn(tag, 20)));
   const buckets = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
   if (!buckets.length) throw settled[0].reason;
-  return mergeStationProviders(buckets, 120);
+  return interleave(buckets, 120);
 }
