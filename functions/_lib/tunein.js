@@ -113,37 +113,50 @@ export async function getTuneInLocalStations(latitude, longitude) {
   return stations;
 }
 
+// Stations of one TuneIn genre or curated list (`g…`/`c…` guide ID), reading
+// up to `pages` pages of the OPML browse tree.
+export async function getTuneInGenreStations(id, pages = 2) {
+  const stations = [];
+  let params = { id, filter: 's', render: 'json' };
+  for (let page = 0; page < pages; page += 1) {
+    const payload = await getJson(BROWSE_URL, params);
+    // TuneIn leads genre pages with a "Local Stations" group chosen by the
+    // requester's IP, which is Cloudflare's, not the listener's. Skip it.
+    const body = (Array.isArray(payload?.body) ? payload.body : []).filter(item => item?.key !== 'local');
+    collectStations(body, stations, toOpmlStation);
+    // The "More Stations" link, top-level or inside a group, names the list
+    // and offset of the next page; it may point at a curated `c…` list.
+    const nextUrl = safeRemoteUrl(findNextStations(body)?.URL);
+    if (!nextUrl) break;
+    const next = new URL(nextUrl).searchParams;
+    if (!/^[cg]\d+$/.test(next.get('id') || '') || !/^\d+$/.test(next.get('offset') || '')) break;
+    params = { id: next.get('id'), filter: 's', offset: next.get('offset'), render: 'json' };
+  }
+  const seen = new Set();
+  return stations.filter(station => !seen.has(station.id) && seen.add(station.id));
+}
+
+function findNextStations(items, depth = 0) {
+  if (!Array.isArray(items) || depth > 2) return null;
+  for (const item of items) {
+    if (item?.key === 'nextStations') return item;
+    const nested = findNextStations(item?.children, depth + 1);
+    if (nested) return nested;
+  }
+  return null;
+}
+
 // TuneIn's top-level music/talk/sports pages list curated genre links. Fetch
 // the first few and return one station list per genre for interleaving.
 // 12 genres × up to 2 pages + the index stays at 25 subrequests, well under
 // the Workers free-plan limit of 50 per invocation.
-export async function getTuneInCategoryStations(category, genres = 12, perGenre = 50) {
+export async function getTuneInCategoryStations(category, genres = 12) {
   const index = await getJson(BROWSE_URL, { c: category, filter: 's', render: 'json' });
   const ids = (Array.isArray(index?.body) ? index.body : [])
     .filter(item => item?.type === 'link' && /^[cg]\d+$/.test(item.guide_id || ''))
     .slice(0, genres)
     .map(item => item.guide_id);
-  const settled = await Promise.allSettled(ids.map(async id => {
-    const stations = [];
-    const collectPage = body => collectStations(
-      // TuneIn leads genre pages with a "Local Stations" group chosen by the
-      // requester's IP, which is Cloudflare's, not the listener's. Skip it.
-      (Array.isArray(body) ? body : []).filter(item => item?.key !== 'local'),
-      stations,
-      toOpmlStation,
-    );
-    const first = await getJson(BROWSE_URL, { id, filter: 's', render: 'json' });
-    collectPage(first?.body);
-    // Without the local group the first page holds only a few stations; the
-    // "More Stations" link carries the offset of the next full page.
-    const next = Array.isArray(first?.body) && first.body.find(item => item?.key === 'nextStations');
-    const offset = next && safeRemoteUrl(next.URL) && new URL(next.URL).searchParams.get('offset');
-    if (stations.length < perGenre && /^\d+$/.test(offset || '')) {
-      const page = await getJson(BROWSE_URL, { id, filter: 's', offset, render: 'json' });
-      collectPage(page?.body);
-    }
-    return stations.slice(0, perGenre);
-  }));
+  const settled = await Promise.allSettled(ids.map(id => getTuneInGenreStations(id)));
   const buckets = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
   if (ids.length && !buckets.length) throw settled[0].reason;
   return buckets;
