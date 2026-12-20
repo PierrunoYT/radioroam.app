@@ -96,8 +96,8 @@ export async function searchTuneIn(query, limit = 60) {
     limit: String(Math.max(1, Math.min(limit, 100))),
   });
   const stations = [];
+  // Keep TuneIn's relevance order; sorting by followers buried exact matches.
   collectStations(payload?.Items, stations, toStation);
-  stations.sort((a, b) => b.votes - a.votes);
   return stations.slice(0, limit);
 }
 
