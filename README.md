@@ -1,6 +1,6 @@
 # Radio Roam
 
-Radio Roam is a web-based live radio player with an iPod-inspired interface. It uses the [Radio-Browser](https://www.radio-browser.info/) community directory to discover stations and resolve playable streams, while Cloudflare Pages Functions keep external API requests and stream selection out of the browser.
+Radio Roam is a web-based live radio player with an iPod-inspired interface. It combines the [Radio-Browser](https://www.radio-browser.info/) community directory with [TuneIn](https://tunein.com/) station discovery, while Cloudflare Pages Functions keep external API requests and stream selection out of the browser.
 
 ## Features
 
@@ -15,7 +15,7 @@ Radio Roam is a web-based live radio player with an iPod-inspired interface. It 
 ## Requirements
 
 - Node.js and npm (for the Wrangler CLI)
-- An internet connection for Radio-Browser data, station artwork, live streams, and Google Fonts
+- An internet connection for Radio-Browser and TuneIn data, station artwork, live streams, and Google Fonts
 
 ## Getting started
 
@@ -30,24 +30,36 @@ Open the local URL Wrangler prints (usually [http://localhost:8788](http://local
 
 ## Station data
 
-All station data comes from the [Radio-Browser](https://www.radio-browser.info/)
-API at request time — there is nothing to download, build, or keep in sync. No
-API key is required.
+Station data is retrieved at request time — there is nothing to download, build,
+or keep in sync. No API key is required. Radio-Browser is the primary directory;
+TuneIn supplements search and the music, talk, and sports categories. Results
+from both providers are interleaved, and exact-name matches across providers are
+deduplicated. **Near me** remains Radio-Browser-only so TuneIn cannot localize
+results using Cloudflare's server location instead of the listener's.
 
-| Endpoint used | Purpose |
+| Provider endpoint | Purpose |
 | --- | --- |
-| `/json/stations/search` | Search by station name |
-| `/json/stations/bytag/<tag>` | Genre listings behind the category buttons |
-| `/json/stations/bycountrycodeexact/<code>` | The **Near me** category |
-| `/json/url/<uuid>` | Resolve a station's current stream URL |
+| Radio-Browser `/json/stations/search` | Search by station name, country, state, or tag |
+| Radio-Browser `/json/stations/bytag/<tag>` | Genre listings behind the category buttons |
+| Radio-Browser `/json/stations/bycountrycodeexact/<code>` | The **Near me** category |
+| Radio-Browser `/json/url/<uuid>` | Resolve a station's current stream URL |
+| TuneIn `api.tunein.com/profiles` | Structured JSON station discovery and playability metadata |
+| TuneIn `opml.radiotime.com/Tune.ashx` | Lazily resolve the selected station's stream candidates |
 
-Requests go to the `all.api.radio-browser.info` round-robin address, falling back
-to a named mirror if that hands out a host that is down. Results are requested
-with `hidebroken=true` so stations failing Radio-Browser's health checks are
-excluded, and ordered by `clickcount` so well-known stations surface first.
+Radio-Browser requests go to the `all.api.radio-browser.info` round-robin
+address, falling back to a named mirror if that hands out a host that is down.
+Results are requested with `hidebroken=true` so stations failing its health
+checks are excluded, and ordered by `clickcount` so well-known stations surface
+first. `/json/url/<uuid>` also registers the play used for Radio-Browser ranking.
 
-`/json/url/<uuid>` both returns the current URL and registers the play, which is
-how Radio-Browser ranks stations — so resolving a stream also votes for it.
+TuneIn discovery uses `profiles?fullTextSearch=true&filter=s&version=1.3`, which
+returns structured station entries rather than a mixture of stations, shows, and
+podcasts. Only live, free, playable station entries are included. Stream URLs are
+not fetched during search; the resolver calls `Tune.ashx` only after selection.
+TuneIn IDs are namespaced as `tunein-s<id>` so they remain distinct from
+Radio-Browser UUIDs, including in saved favorites. These TuneIn interfaces are
+undocumented and may change or become unavailable; either provider can fail
+without preventing results from the other.
 
 ## Usage
 
@@ -81,7 +93,8 @@ radioroam.app/
 │       ├── app.js          # Search, playback, and favorites behavior
 │       └── vendor/hls.light.min.js  # hls.js, loaded on demand for HLS-only stations
 └── functions/              # Cloudflare Pages Functions
-    ├── _lib/radio-browser.js
+    ├── _lib/radio-browser.js  # Provider aggregation, caching, and stream resolution
+    ├── _lib/tunein.js      # TuneIn discovery and stream metadata
     └── api/
         ├── search.js
         ├── browse.js
@@ -116,9 +129,9 @@ CSP and related security headers.
 
 ## Notes
 
-- Radio Roam relies on the public Radio-Browser API and does not require an API key. Changes or outages in that upstream service can affect the app.
-- Category listings are cached in memory for ten minutes, so repeated browsing does not re-query the API.
-- **Near me** infers the listener's country from the `Accept-Language` header, since Radio-Browser has no geo-targeted feed. It is a rough guess, and returns nothing when the browser sends no region subtag.
+- Radio Roam uses the public Radio-Browser API and TuneIn's undocumented JSON and stream-resolution interfaces without an API key. Changes or outages in either upstream service can affect its results; provider failures are isolated where possible.
+- Category listings are cached in memory for ten minutes, searches for one minute, and resolved streams for 30 seconds, so repeated requests do not always re-query upstream services.
+- **Near me** prefers Cloudflare's listener country and falls back to the `Accept-Language` header. It uses Radio-Browser only and returns nothing when no country can be inferred.
 - Stream availability and browser codec support vary by station. The app prioritizes HTTPS streams and common MP3, AAC, Ogg, and Opus formats, but some stations may still be unavailable.
 - `/api/stream/<id>` unwraps `.pls`/`.m3u` playlists into the stream URL(s) they list before returning them, since a browser can't play a playlist file directly. `.m3u8` is left alone when it looks like a genuine HLS manifest, since that one **is** playable — the client loads `static/vendor/hls.light.min.js` on demand for browsers without native HLS support (Safari has native support and skips it).
 - The application applies best-effort per-isolate API limits. Cloudflare deployments should also configure platform rate-limiting rules for globally consistent enforcement across Functions isolates.

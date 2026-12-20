@@ -1,7 +1,7 @@
 {
   "name": "radioroam.app",
   "version": "1.0.0",
-  "description": "Radio Roam is a web-based live radio player with an iPod-inspired interface. It uses the Radio-Browser community directory to discover stations and resolve playable streams, while Cloudflare Pages Functions keep external API requests and stream selection out of the browser.",
+  "description": "Radio Roam is a web-based live radio player with an iPod-inspired interface. It combines Radio-Browser and TuneIn station discovery, while Cloudflare Pages Functions keep external API requests and stream selection out of the browser.",
   "scripts": {
     "dev": "wrangler pages dev",
     "deploy": "wrangler pages deploy"
@@ -15,6 +15,7 @@
     "internet-radio",
     "streaming",
     "radio-browser",
+    "tunein",
     "cloudflare-pages"
   ],
   "author": "Pierre Bruno <pierrebruno@hotmail.ch>",

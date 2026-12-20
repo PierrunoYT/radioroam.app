@@ -1,5 +1,6 @@
-// Client for the Radio-Browser directory API, ported from the Flask app's
-// RadioBrowserAPI so the Pages Functions serve the same shape of data.
+// Radio-Browser is the primary directory. TuneIn supplements it through the
+// same normalized station shape and uses namespaced IDs for lazy playback.
+import { getTuneInStreamUrls, searchTuneIn } from './tunein.js';
 
 const HOSTS = [
   'https://all.api.radio-browser.info',
@@ -65,6 +66,7 @@ function toStation(item) {
     homepage: safeRemoteUrl(item.homepage),
     votes: item.votes || 0,
     url,
+    source: 'radio-browser',
   };
 }
 
@@ -85,7 +87,7 @@ function titleCase(value) {
 // name search misses stations that only match by country or state (e.g.
 // "Lucerne" or "Switzerland" won't surface Swiss stations whose names don't
 // contain those words). Query name/country/state independently and merge.
-export async function search(query, limit = 200) {
+async function searchRadioBrowser(query, limit = 200) {
   const perFieldLimit = limit * 2;
   const settled = await Promise.allSettled([
     stations('json/stations/search', { name: query, limit: perFieldLimit }),
@@ -109,6 +111,40 @@ export async function search(query, limit = 200) {
   return merged.slice(0, limit);
 }
 
+// Round-robin providers so a large result set from one cannot hide the other.
+// Exact-name matches across providers collapse to the Radio-Browser entry;
+// repeated bitrates within one provider remain distinct.
+function mergeStationProviders(buckets, limit) {
+  const merged = [];
+  const seenIds = new Set();
+  const names = new Map();
+  const longest = Math.max(0, ...buckets.map(bucket => bucket.length));
+  for (let index = 0; index < longest && merged.length < limit; index += 1) {
+    for (const bucket of buckets) {
+      const item = bucket[index];
+      if (!item || seenIds.has(item.id)) continue;
+      const source = item.source || 'radio-browser';
+      const name = item.name.trim().toLowerCase().replace(/\s+/g, ' ');
+      if (names.has(name) && names.get(name) !== source) continue;
+      seenIds.add(item.id);
+      names.set(name, source);
+      merged.push(item);
+      if (merged.length >= limit) break;
+    }
+  }
+  return merged;
+}
+
+export async function search(query, limit = 200) {
+  const settled = await Promise.allSettled([
+    searchRadioBrowser(query, limit),
+    searchTuneIn(query, Math.min(limit, 80)),
+  ]);
+  const buckets = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
+  if (!buckets.length) throw settled[0].reason;
+  return mergeStationProviders(buckets, limit);
+}
+
 export function byTag(tag, limit = 60) {
   return stations(`json/stations/bytag/${encodeURIComponent(tag)}`, { limit });
 }
@@ -121,8 +157,20 @@ export function byCountryCode(code, limit = 60) {
 // you get a fresh URL and how you vote for the station. The URL it returns
 // sometimes points at a playlist file rather than raw audio, so unwrap that
 // into the direct stream(s) it lists.
-export async function getStreamCandidates(stationUuid) {
-  const data = await get(`json/url/${encodeURIComponent(stationUuid)}`);
+export async function getStreamCandidates(stationId) {
+  if (stationId.startsWith('tunein-')) {
+    const urls = await getTuneInStreamUrls(stationId.slice('tunein-'.length));
+    const resolved = [];
+    for (const url of urls) {
+      for (const candidate of await resolveStreamCandidates(url)) {
+        if (!resolved.includes(candidate)) resolved.push(candidate);
+        if (resolved.length >= MAX_STREAM_CANDIDATES) return resolved;
+      }
+    }
+    return resolved;
+  }
+
+  const data = await get(`json/url/${encodeURIComponent(stationId)}`);
   if (String(data.ok).toLowerCase() !== 'true') return [];
   const url = safeRemoteUrl(data.url);
   return url ? resolveStreamCandidates(url) : [];
@@ -363,7 +411,7 @@ export async function apiResponse(action, headers = {}) {
     if (error instanceof StationNotFound) {
       return jsonResponse({ error: 'That station is no longer listed.' }, 404);
     }
-    return jsonResponse({ error: 'Radio-Browser is unavailable right now.' }, 502);
+    return jsonResponse({ error: 'Station directories are unavailable right now.' }, 502);
   }
 }
 
@@ -413,7 +461,7 @@ export const CATEGORY_TAGS = {
   sports: ['sports', 'football', 'basketball'],
 };
 
-export async function browseCategory(category, request) {
+async function browseRadioBrowserCategory(category, request) {
   if (category === 'local') {
     const code = listenerCountryCode(request);
     return code ? byCountryCode(code) : [];
@@ -436,4 +484,26 @@ export async function browseCategory(category, request) {
     }
   }
   return merged;
+}
+
+async function browseTuneInCategory(category) {
+  const tags = CATEGORY_TAGS[category] || [];
+  const settled = await Promise.allSettled(tags.map(tag => searchTuneIn(tag, 10)));
+  const buckets = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
+  if (!buckets.length) throw settled[0].reason;
+  return mergeStationProviders(buckets, 40);
+}
+
+export async function browseCategory(category, request) {
+  // TuneIn localizes from the server IP, which would be Cloudflare's location
+  // rather than the listener's, so Near me stays on country-filtered RB data.
+  if (category === 'local') return browseRadioBrowserCategory(category, request);
+
+  const settled = await Promise.allSettled([
+    browseRadioBrowserCategory(category, request),
+    browseTuneInCategory(category),
+  ]);
+  const buckets = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
+  if (!buckets.length) throw settled[0].reason;
+  return mergeStationProviders(buckets, 120);
 }
