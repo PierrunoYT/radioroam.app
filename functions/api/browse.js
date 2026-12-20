@@ -18,8 +18,14 @@ export async function onRequestGet({ request }) {
 
   let location = null;
   if (category === 'local') {
-    const rawLatitude = url.searchParams.get('lat');
-    const rawLongitude = url.searchParams.get('lon');
+    let rawLatitude = url.searchParams.get('lat');
+    let rawLongitude = url.searchParams.get('lon');
+    // Without browser location, fall back to Cloudflare's approximate
+    // IP-based position for the listener.
+    if (!rawLatitude?.trim() || !rawLongitude?.trim()) {
+      rawLatitude = request.cf?.latitude;
+      rawLongitude = request.cf?.longitude;
+    }
     if (!rawLatitude?.trim() || !rawLongitude?.trim()) {
       return jsonResponse({ error: 'Allow location access to find nearby stations.' }, 400);
     }

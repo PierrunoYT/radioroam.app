@@ -33,7 +33,9 @@ Open the local URL Wrangler prints (usually [http://localhost:8788](http://local
 Station data is retrieved at request time — there is nothing to download, build,
 or keep in sync. No API key is required. All station data comes from TuneIn.
 **Near me** asks for browser location permission; rounded coordinates select the
-local feed instead of TuneIn using Cloudflare's server location.
+local feed instead of TuneIn using Cloudflare's server location. If permission is
+denied or unavailable, the Pages Function uses Cloudflare's IP-based
+`request.cf.latitude`/`longitude` instead.
 
 | Provider endpoint | Purpose |
 | --- | --- |
@@ -67,7 +69,7 @@ The Pages Functions expose these endpoints to the frontend:
 | --- | --- |
 | `GET /` | Serve the player interface |
 | `GET /api/search?q=<query>` | Search for radio stations |
-| `GET /api/browse?category=<category>` | Browse `music`, `talk`, `sports`, or `local` stations; `local` requires rounded `lat` and `lon` parameters |
+| `GET /api/browse?category=<category>` | Browse `music`, `talk`, `sports`, or `local` stations; `local` takes optional rounded `lat` and `lon` parameters |
 | `GET /api/stream/<station_id>` | Resolve ordered stream candidates for a station |
 
 API failures are returned as JSON with an `error` field. Invalid input returns `400`, unknown or unplayable stations return `404`, upstream failures return `502`, and upstream timeouts return `504`.
@@ -123,7 +125,7 @@ CSP and related security headers.
 
 - Radio Roam uses TuneIn's undocumented JSON and stream-resolution interfaces without an API key. Changes or outages in that upstream service can affect the app.
 - Category listings are cached in memory for ten minutes, searches for one minute, and resolved streams for 30 seconds, so repeated requests do not always re-query upstream services.
-- **Near me** requests browser geolocation only after a click. Coordinates are rounded to roughly one kilometer in both the browser and Pages Function before the TuneIn local feed is queried. No language- or IP-based country fallback is used, and location is not persisted in browser storage.
+- **Near me** requests browser geolocation only after a click. Coordinates are rounded to roughly one kilometer in both the browser and Pages Function before the TuneIn local feed is queried. Without browser permission, Cloudflare's IP-based coordinates are used, rounded the same way. Location is not persisted in browser storage.
 - Stream availability and browser codec support vary by station. The app prioritizes HTTPS streams and common MP3, AAC, Ogg, and Opus formats, but some stations may still be unavailable.
 - `/api/stream/<id>` unwraps `.pls`/`.m3u` playlists into the stream URL(s) they list before returning them, since a browser can't play a playlist file directly. `.m3u8` is left alone when it looks like a genuine HLS manifest, since that one **is** playable — the client loads `static/vendor/hls.light.min.js` on demand for browsers without native HLS support (Safari has native support and skips it).
 - The application applies best-effort per-isolate API limits. Cloudflare deployments should also configure platform rate-limiting rules for globally consistent enforcement across Functions isolates.

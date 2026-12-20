@@ -205,11 +205,10 @@ async function getJson(url) {
   return data;
 }
 
+// Resolves to null when location is unsupported, denied, or unavailable.
 function requestLocation() {
-  if (!navigator.geolocation) {
-    return Promise.reject(new Error('This browser does not support location search. Search by city instead.'));
-  }
-  return new Promise((resolve, reject) => {
+  if (!navigator.geolocation) return Promise.resolve(null);
+  return new Promise(resolve => {
     navigator.geolocation.getCurrentPosition(position => {
       // Only an approximate position leaves the browser. It is not persisted
       // in local storage, and the server applies the same rounding as a safeguard.
@@ -217,14 +216,7 @@ function requestLocation() {
         latitude: Number(position.coords.latitude.toFixed(2)),
         longitude: Number(position.coords.longitude.toFixed(2)),
       });
-    }, error => {
-      const messages = {
-        1: 'Location access was denied. Allow it in your browser settings, or search by city.',
-        2: 'Your location is unavailable. Try again or search by city.',
-        3: 'The location request timed out. Try again or search by city.',
-      };
-      reject(new Error(messages[error.code] || 'Could not determine your location. Search by city instead.'));
-    }, {
+    }, () => resolve(null), {
       enableHighAccuracy: false,
       timeout: 10_000,
       maximumAge: 300_000,
@@ -237,9 +229,10 @@ async function browse(category = 'music') {
   try {
     let locationQuery = '';
     if (category === 'local') {
+      // Without permission the server falls back to an approximate IP location.
       const location = await requestLocation();
       if (request !== listRequest) return;
-      locationQuery = `&lat=${location.latitude}&lon=${location.longitude}`;
+      if (location) locationQuery = `&lat=${location.latitude}&lon=${location.longitude}`;
     }
     const items = await getJson(`/api/browse?category=${encodeURIComponent(category)}${locationQuery}`);
     if (request !== listRequest) return;
