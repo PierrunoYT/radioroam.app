@@ -135,7 +135,7 @@ export async function getTuneInStreamUrls(stationId) {
   if (!/^s\d+$/.test(stationId)) return [];
   const payload = await getJson(TUNE_URL, {
     id: stationId,
-    formats: 'mp3,aac,ogg,hls',
+    formats: [...SUPPORTED_MEDIA].join(','),
     render: 'json',
     itemUrlScheme: 'secure',
   });
@@ -145,6 +145,10 @@ export async function getTuneInStreamUrls(stationId) {
     .filter(item => item?.element === 'audio' && SUPPORTED_MEDIA.has(String(item.media_type || '').toLowerCase()))
     .map(item => ({
       url: safeRemoteUrl(item.url),
+      // Non-direct URLs are playlists even when the path has no file suffix.
+      playlist: item.is_direct === false && ['pls', 'm3u'].includes(item.playlist_type)
+        ? `.${item.playlist_type}`
+        : null,
       reliability: Number(item.reliability) || 0,
       bitrate: Number(item.bitrate) || 0,
     }))
@@ -153,5 +157,5 @@ export async function getTuneInStreamUrls(stationId) {
       const secureDifference = Number(b.url.startsWith('https://')) - Number(a.url.startsWith('https://'));
       return secureDifference || b.reliability - a.reliability || b.bitrate - a.bitrate;
     })
-    .map(item => item.url);
+    .map(({ url, playlist }) => ({ url, playlist }));
 }

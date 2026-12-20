@@ -43,8 +43,8 @@ export async function getStreamCandidates(stationId) {
   // One budget for the whole station keeps playlist fetches bounded no matter
   // how many URLs TuneIn returns.
   const budget = { fetches: 0 };
-  for (const url of urls.slice(0, MAX_STREAM_CANDIDATES)) {
-    for (const candidate of await resolveStreamCandidates(url, 0, budget)) {
+  for (const { url, playlist } of urls.slice(0, MAX_STREAM_CANDIDATES)) {
+    for (const candidate of await resolveStreamCandidates(url, 0, budget, playlist)) {
       if (!resolved.includes(candidate)) resolved.push(candidate);
       if (resolved.length >= MAX_STREAM_CANDIDATES) return resolved;
     }
@@ -170,13 +170,15 @@ function parseM3uEntries(text) {
 }
 
 // Unwrap a `.pls`/`.m3u` playlist into the direct stream(s) it lists.
-export async function resolveStreamCandidates(url, depth = 0, budget = { fetches: 0 }) {
+// `playlistHint` marks a URL the upstream reported as a playlist when its path
+// has no recognizable suffix.
+export async function resolveStreamCandidates(url, depth = 0, budget = { fetches: 0 }, playlistHint = null) {
   try {
     if (isInternalHost(new URL(url).hostname)) return [];
   } catch {
     return [];
   }
-  const suffix = playlistSuffix(url);
+  const suffix = playlistSuffix(url) || playlistHint;
   if (depth >= 2 || !suffix || budget.fetches >= MAX_PLAYLIST_FETCHES) return [url];
 
   budget.fetches += 1;
