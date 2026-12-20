@@ -152,7 +152,9 @@ export async function getTuneInStreamUrls(stationId) {
       reliability: Number(item.reliability) || 0,
       bitrate: Number(item.bitrate) || 0,
     }))
-    .filter(item => item.url)
+    // Unknown or unavailable stations get a "not compatible" announcement
+    // clip from TuneIn's CMS instead of an error; treat that as no stream.
+    .filter(item => item.url && !item.url.includes('cdn-cms.tunein.com/service/Audio/'))
     .sort((a, b) => {
       const secureDifference = Number(b.url.startsWith('https://')) - Number(a.url.startsWith('https://'));
       return secureDifference || b.reliability - a.reliability || b.bitrate - a.bitrate;
