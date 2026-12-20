@@ -305,5 +305,5 @@ export async function browseCategory(category, location) {
   }
 
   // Genre results are interleaved so a category isn't dominated by one genre.
-  return interleave(await getTuneInCategoryStations(category), 120);
+  return interleave(await getTuneInCategoryStations(category), Infinity);
 }

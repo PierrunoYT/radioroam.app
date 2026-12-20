@@ -102,7 +102,7 @@ export async function searchTuneIn(query, limit = 60) {
   return stations.slice(0, limit);
 }
 
-export async function getTuneInLocalStations(latitude, longitude, limit = 120) {
+export async function getTuneInLocalStations(latitude, longitude) {
   const payload = await getJson(LOCAL_URL, {
     latlon: `${latitude},${longitude}`,
     version: '1.3',
@@ -110,12 +110,14 @@ export async function getTuneInLocalStations(latitude, longitude, limit = 120) {
   // Same item shape as search, so the live/free/playable filter applies too.
   const stations = [];
   collectStations(payload?.Items, stations, toStation);
-  return stations.slice(0, limit);
+  return stations;
 }
 
 // TuneIn's top-level music/talk/sports pages list curated genre links. Fetch
 // the first few and return one station list per genre for interleaving.
-export async function getTuneInCategoryStations(category, genres = 6, perGenre = 20) {
+// 12 genres × up to 2 pages + the index stays at 25 subrequests, well under
+// the Workers free-plan limit of 50 per invocation.
+export async function getTuneInCategoryStations(category, genres = 12, perGenre = 50) {
   const index = await getJson(BROWSE_URL, { c: category, filter: 's', render: 'json' });
   const ids = (Array.isArray(index?.body) ? index.body : [])
     .filter(item => item?.type === 'link' && /^[cg]\d+$/.test(item.guide_id || ''))
