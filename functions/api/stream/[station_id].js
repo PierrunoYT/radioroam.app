@@ -1,4 +1,4 @@
-import { apiResponse, cached, getStreamCandidates, jsonResponse, rateLimit } from '../../_lib/radio-browser.js';
+import { apiResponse, cached, getStreamCandidates, jsonResponse, rateLimit } from '../../_lib/stations.js';
 
 export async function onRequestGet({ params, request }) {
   const limited = rateLimit(request, 'stream', 20);

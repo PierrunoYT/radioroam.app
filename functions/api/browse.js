@@ -4,7 +4,7 @@ import {
   cached,
   jsonResponse,
   rateLimit,
-} from '../_lib/radio-browser.js';
+} from '../_lib/stations.js';
 
 const CATEGORIES = new Set(['music', 'talk', 'sports', 'local']);
 

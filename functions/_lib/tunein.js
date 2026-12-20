@@ -47,7 +47,7 @@ function toStation(item) {
   return {
     id: `tunein-${item.GuideId}`,
     name: String(item.Title || item.AccessibilityTitle || 'Unknown station').trim(),
-    subtext: [subtitle || description || 'Live radio', 'TuneIn'].join(' · '),
+    subtext: subtitle || description || 'Live radio',
     image: secureImage(item.Image),
     formats: null,
     bitrate: null,
@@ -55,7 +55,6 @@ function toStation(item) {
     homepage: safeRemoteUrl(item.Actions?.Share?.ShareUrl),
     votes: Number(item.Actions?.Follow?.FollowerCount) || 0,
     url: null,
-    source: 'tunein',
   };
 }
 
@@ -67,7 +66,7 @@ function toLocalStation(item) {
   return {
     id: `tunein-${item.guide_id}`,
     name: String(item.text || 'Unknown station').trim(),
-    subtext: [subtext || 'Local radio', 'TuneIn'].join(' · '),
+    subtext: subtext || 'Local radio',
     image: secureImage(item.image),
     formats: item.formats || null,
     bitrate: Number(item.bitrate) || null,
@@ -75,7 +74,6 @@ function toLocalStation(item) {
     homepage: null,
     votes: 0,
     url: null,
-    source: 'tunein',
   };
 }
 
