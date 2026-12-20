@@ -34,16 +34,17 @@ Station data is retrieved at request time — there is nothing to download, buil
 or keep in sync. No API key is required. Radio-Browser is the primary directory;
 TuneIn supplements search and the music, talk, and sports categories. Results
 from both providers are interleaved, and exact-name matches across providers are
-deduplicated. **Near me** remains Radio-Browser-only so TuneIn cannot localize
-results using Cloudflare's server location instead of the listener's.
+deduplicated. **Near me** is TuneIn-only and asks for browser location permission;
+rounded coordinates select the local feed instead of TuneIn using Cloudflare's
+server location.
 
 | Provider endpoint | Purpose |
 | --- | --- |
 | Radio-Browser `/json/stations/search` | Search by station name, country, state, or tag |
 | Radio-Browser `/json/stations/bytag/<tag>` | Genre listings behind the category buttons |
-| Radio-Browser `/json/stations/bycountrycodeexact/<code>` | The **Near me** category |
 | Radio-Browser `/json/url/<uuid>` | Resolve a station's current stream URL |
 | TuneIn `api.tunein.com/profiles` | Structured JSON station discovery and playability metadata |
+| TuneIn `opml.radiotime.com/Browse.ashx?c=local&latlon=<lat,lon>` | Stations around the listener's permitted location |
 | TuneIn `opml.radiotime.com/Tune.ashx` | Lazily resolve the selected station's stream candidates |
 
 Radio-Browser requests go to the `all.api.radio-browser.info` round-robin
@@ -54,9 +55,12 @@ first. `/json/url/<uuid>` also registers the play used for Radio-Browser ranking
 
 TuneIn discovery uses `profiles?fullTextSearch=true&filter=s&version=1.3`, which
 returns structured station entries rather than a mixture of stations, shows, and
-podcasts. Only live, free, playable station entries are included. Stream URLs are
-not fetched during search; the resolver calls `Tune.ashx` only after selection.
-TuneIn IDs are namespaced as `tunein-s<id>` so they remain distinct from
+podcasts. Only live, free, playable station entries are included. **Near me**
+instead uses `Browse.ashx?c=local` with coordinates rounded to two decimal places
+(roughly one kilometer). The browser requests location access only after the
+listener selects that category, and exact GPS coordinates never leave the browser.
+Stream URLs are not fetched during search; the resolver calls `Tune.ashx` only
+after selection. TuneIn IDs are namespaced as `tunein-s<id>` so they remain distinct from
 Radio-Browser UUIDs, including in saved favorites. These TuneIn interfaces are
 undocumented and may change or become unavailable; either provider can fail
 without preventing results from the other.
@@ -75,7 +79,7 @@ The Pages Functions expose these endpoints to the frontend:
 | --- | --- |
 | `GET /` | Serve the player interface |
 | `GET /api/search?q=<query>` | Search for radio stations |
-| `GET /api/browse?category=<category>` | Browse `music`, `talk`, `sports`, or `local` stations |
+| `GET /api/browse?category=<category>` | Browse `music`, `talk`, `sports`, or `local` stations; `local` requires rounded `lat` and `lon` parameters |
 | `GET /api/stream/<station_id>` | Resolve ordered stream candidates for a station |
 
 API failures are returned as JSON with an `error` field. Invalid input returns `400`, unknown or unplayable stations return `404`, upstream failures return `502`, and upstream timeouts return `504`.
@@ -131,7 +135,7 @@ CSP and related security headers.
 
 - Radio Roam uses the public Radio-Browser API and TuneIn's undocumented JSON and stream-resolution interfaces without an API key. Changes or outages in either upstream service can affect its results; provider failures are isolated where possible.
 - Category listings are cached in memory for ten minutes, searches for one minute, and resolved streams for 30 seconds, so repeated requests do not always re-query upstream services.
-- **Near me** prefers Cloudflare's listener country and falls back to the `Accept-Language` header. It uses Radio-Browser only and returns nothing when no country can be inferred.
+- **Near me** requests browser geolocation only after a click. Coordinates are rounded to roughly one kilometer in both the browser and Pages Function before the TuneIn local feed is queried. No language- or IP-based country fallback is used, and location is not persisted in browser storage.
 - Stream availability and browser codec support vary by station. The app prioritizes HTTPS streams and common MP3, AAC, Ogg, and Opus formats, but some stations may still be unavailable.
 - `/api/stream/<id>` unwraps `.pls`/`.m3u` playlists into the stream URL(s) they list before returning them, since a browser can't play a playlist file directly. `.m3u8` is left alone when it looks like a genuine HLS manifest, since that one **is** playable — the client loads `static/vendor/hls.light.min.js` on demand for browsers without native HLS support (Safari has native support and skips it).
 - The application applies best-effort per-isolate API limits. Cloudflare deployments should also configure platform rate-limiting rules for globally consistent enforcement across Functions isolates.

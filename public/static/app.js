@@ -205,13 +205,46 @@ async function getJson(url) {
   return data;
 }
 
+function requestLocation() {
+  if (!navigator.geolocation) {
+    return Promise.reject(new Error('This browser does not support location search. Search by city instead.'));
+  }
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition(position => {
+      // Only an approximate position leaves the browser. It is not persisted
+      // in local storage, and the server applies the same rounding as a safeguard.
+      resolve({
+        latitude: Number(position.coords.latitude.toFixed(2)),
+        longitude: Number(position.coords.longitude.toFixed(2)),
+      });
+    }, error => {
+      const messages = {
+        1: 'Location access was denied. Allow it in your browser settings, or search by city.',
+        2: 'Your location is unavailable. Try again or search by city.',
+        3: 'The location request timed out. Try again or search by city.',
+      };
+      reject(new Error(messages[error.code] || 'Could not determine your location. Search by city instead.'));
+    }, {
+      enableHighAccuracy: false,
+      timeout: 10_000,
+      maximumAge: 300_000,
+    });
+  });
+}
+
 async function browse(category = 'music') {
   const request = setLoading();
   try {
-    const items = await getJson(`/api/browse?category=${encodeURIComponent(category)}`);
+    let locationQuery = '';
+    if (category === 'local') {
+      const location = await requestLocation();
+      if (request !== listRequest) return;
+      locationQuery = `&lat=${location.latitude}&lon=${location.longitude}`;
+    }
+    const items = await getJson(`/api/browse?category=${encodeURIComponent(category)}${locationQuery}`);
     if (request !== listRequest) return;
     if (category === 'local') {
-      renderStations(items, 'Near you', 'No nearby stations found. Try searching for your city or country.');
+      renderStations(items, 'Near you', 'No nearby stations found. Try searching for your city instead.');
     } else {
       renderStations(items, `${category} radio`);
     }

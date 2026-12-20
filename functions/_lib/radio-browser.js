@@ -1,6 +1,6 @@
 // Radio-Browser is the primary directory. TuneIn supplements it through the
 // same normalized station shape and uses namespaced IDs for lazy playback.
-import { getTuneInStreamUrls, searchTuneIn } from './tunein.js';
+import { getTuneInLocalStations, getTuneInStreamUrls, searchTuneIn } from './tunein.js';
 
 const HOSTS = [
   'https://all.api.radio-browser.info',
@@ -147,10 +147,6 @@ export async function search(query, limit = 200) {
 
 export function byTag(tag, limit = 60) {
   return stations(`json/stations/bytag/${encodeURIComponent(tag)}`, { limit });
-}
-
-export function byCountryCode(code, limit = 60) {
-  return stations(`json/stations/bycountrycodeexact/${encodeURIComponent(code)}`, { limit });
 }
 
 // Radio-Browser ranks stations by click count, so this endpoint is both how
@@ -415,43 +411,6 @@ export async function apiResponse(action, headers = {}) {
   }
 }
 
-// Prefer Cloudflare's geolocated country for the listener's IP, falling back
-// to the highest-weighted BCP 47 region subtag in Accept-Language (e.g. local
-// dev where request.cf.country is absent).
-export function listenerCountryCode(request) {
-  const cfCountry = request.cf?.country;
-  if (typeof cfCountry === 'string' && /^[A-Z]{2}$/i.test(cfCountry)) {
-    const code = cfCountry.toUpperCase();
-    if (code !== 'XX' && code !== 'T1') return code;
-  }
-
-  const header = request.headers.get('accept-language') || '';
-  const ranked = header
-    .split(',')
-    .map((part, index) => {
-      const [rawTag, ...params] = part.split(';');
-      const tag = rawTag.trim().replace(/_/g, '-');
-      let q = 1;
-      for (const param of params) {
-        const match = param.trim().match(/^q=([0-9.]+)$/i);
-        if (match) q = Number(match[1]);
-      }
-      return { tag, q: Number.isFinite(q) ? q : 0, index };
-    })
-    .filter(item => item.tag && item.q > 0)
-    .sort((a, b) => b.q - a.q || a.index - b.index);
-
-  for (const { tag } of ranked) {
-    try {
-      const region = new Intl.Locale(tag).region;
-      if (region && /^[A-Z]{2}$/.test(region)) return region;
-    } catch {
-      // Ignore malformed language tags.
-    }
-  }
-  return null;
-}
-
 // Each category maps to the Radio-Browser tags that best represent it.
 // Results for every tag are interleaved so a category isn't dominated by one
 // genre.
@@ -461,12 +420,7 @@ export const CATEGORY_TAGS = {
   sports: ['sports', 'football', 'basketball'],
 };
 
-async function browseRadioBrowserCategory(category, request) {
-  if (category === 'local') {
-    const code = listenerCountryCode(request);
-    return code ? byCountryCode(code) : [];
-  }
-
+async function browseRadioBrowserCategory(category) {
   const tags = CATEGORY_TAGS[category];
   const settled = await Promise.allSettled(tags.map(tag => byTag(tag, 15)));
   const buckets = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
@@ -494,13 +448,15 @@ async function browseTuneInCategory(category) {
   return mergeStationProviders(buckets, 40);
 }
 
-export async function browseCategory(category, request) {
-  // TuneIn localizes from the server IP, which would be Cloudflare's location
-  // rather than the listener's, so Near me stays on country-filtered RB data.
-  if (category === 'local') return browseRadioBrowserCategory(category, request);
+export async function browseCategory(category, location) {
+  // Only the local feed needs coordinates; regular discovery stays on the
+  // structured profiles API. The route rounds coordinates before calling us.
+  if (category === 'local') {
+    return getTuneInLocalStations(location.latitude, location.longitude);
+  }
 
   const settled = await Promise.allSettled([
-    browseRadioBrowserCategory(category, request),
+    browseRadioBrowserCategory(category),
     browseTuneInCategory(category),
   ]);
   const buckets = settled.filter(result => result.status === 'fulfilled').map(result => result.value);

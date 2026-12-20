@@ -1,6 +1,7 @@
-// TuneIn discovery uses its structured JSON profiles API. Stream resolution is
-// deliberately lazy so searches make one upstream request, not one per station.
+// General discovery uses TuneIn's structured JSON profiles API; only the local
+// feed uses OPML with listener-supplied coordinates. Streams resolve lazily.
 const API_URL = 'https://api.tunein.com/profiles';
+const BROWSE_URL = 'https://opml.radiotime.com/Browse.ashx';
 const TUNE_URL = 'https://opml.radiotime.com/Tune.ashx';
 const FETCH_TIMEOUT_MS = 6000;
 const SUPPORTED_MEDIA = new Set(['mp3', 'aac', 'ogg', 'opus', 'hls']);
@@ -58,12 +59,33 @@ function toStation(item) {
   };
 }
 
-function collectStations(items, output, depth = 0) {
+function toLocalStation(item) {
+  if (item?.item !== 'station' || item?.type !== 'audio' || !/^s\d+$/.test(item.guide_id || '')) {
+    return null;
+  }
+  const subtext = typeof item.subtext === 'string' ? item.subtext.trim() : '';
+  return {
+    id: `tunein-${item.guide_id}`,
+    name: String(item.text || 'Unknown station').trim(),
+    subtext: [subtext || 'Local radio', 'TuneIn'].join(' · '),
+    image: secureImage(item.image),
+    formats: item.formats || null,
+    bitrate: Number(item.bitrate) || null,
+    country: null,
+    homepage: null,
+    votes: 0,
+    url: null,
+    source: 'tunein',
+  };
+}
+
+function collectStations(items, output, normalize, depth = 0) {
   if (!Array.isArray(items) || depth > 3) return;
   for (const item of items) {
-    const station = toStation(item);
+    const station = normalize(item);
     if (station) output.push(station);
-    if (Array.isArray(item?.Children)) collectStations(item.Children, output, depth + 1);
+    const children = item?.Children || item?.children;
+    if (Array.isArray(children)) collectStations(children, output, normalize, depth + 1);
   }
 }
 
@@ -76,8 +98,19 @@ export async function searchTuneIn(query, limit = 60) {
     limit: String(Math.max(1, Math.min(limit, 100))),
   });
   const stations = [];
-  collectStations(payload?.Items, stations);
+  collectStations(payload?.Items, stations, toStation);
   stations.sort((a, b) => b.votes - a.votes);
+  return stations.slice(0, limit);
+}
+
+export async function getTuneInLocalStations(latitude, longitude, limit = 120) {
+  const payload = await getJson(BROWSE_URL, {
+    c: 'local',
+    latlon: `${latitude},${longitude}`,
+    render: 'json',
+  });
+  const stations = [];
+  collectStations(payload?.body, stations, toLocalStation);
   return stations.slice(0, limit);
 }
 
