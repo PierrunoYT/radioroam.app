@@ -1,5 +1,5 @@
-// General discovery uses TuneIn's structured JSON profiles API; only the local
-// feed uses OPML with listener-supplied coordinates. Streams resolve lazily.
+// Search uses TuneIn's structured JSON profiles API; categories and the local
+// feed use the OPML browse tree. Streams resolve lazily.
 const API_URL = 'https://api.tunein.com/profiles';
 const BROWSE_URL = 'https://opml.radiotime.com/Browse.ashx';
 const TUNE_URL = 'https://opml.radiotime.com/Tune.ashx';
@@ -58,7 +58,7 @@ function toStation(item) {
   };
 }
 
-function toLocalStation(item) {
+function toOpmlStation(item) {
   if (item?.item !== 'station' || item?.type !== 'audio' || !/^s\d+$/.test(item.guide_id || '')) {
     return null;
   }
@@ -108,8 +108,27 @@ export async function getTuneInLocalStations(latitude, longitude, limit = 120) {
     render: 'json',
   });
   const stations = [];
-  collectStations(payload?.body, stations, toLocalStation);
+  collectStations(payload?.body, stations, toOpmlStation);
   return stations.slice(0, limit);
+}
+
+// TuneIn's top-level music/talk/sports pages list curated genre links. Fetch
+// the first few and return one station list per genre for interleaving.
+export async function getTuneInCategoryStations(category, genres = 6, perGenre = 20) {
+  const index = await getJson(BROWSE_URL, { c: category, filter: 's', render: 'json' });
+  const ids = (Array.isArray(index?.body) ? index.body : [])
+    .filter(item => item?.type === 'link' && /^[cg]\d+$/.test(item.guide_id || ''))
+    .slice(0, genres)
+    .map(item => item.guide_id);
+  const settled = await Promise.allSettled(ids.map(async id => {
+    const payload = await getJson(BROWSE_URL, { id, filter: 's', render: 'json' });
+    const stations = [];
+    collectStations(payload?.body, stations, toOpmlStation);
+    return stations.slice(0, perGenre);
+  }));
+  const buckets = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
+  if (ids.length && !buckets.length) throw settled[0].reason;
+  return buckets;
 }
 
 export async function getTuneInStreamUrls(stationId) {

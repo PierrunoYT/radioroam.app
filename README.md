@@ -37,7 +37,8 @@ local feed instead of TuneIn using Cloudflare's server location.
 
 | Provider endpoint | Purpose |
 | --- | --- |
-| TuneIn `api.tunein.com/profiles` | Station search and the music, talk, and sports categories |
+| TuneIn `api.tunein.com/profiles` | Station search |
+| TuneIn `opml.radiotime.com/Browse.ashx?c=<category>` | Genre listings behind the music, talk, and sports buttons |
 | TuneIn `opml.radiotime.com/Browse.ashx?c=local&latlon=<lat,lon>` | Stations around the listener's permitted location |
 | TuneIn `opml.radiotime.com/Tune.ashx` | Lazily resolve the selected station's stream candidates |
 

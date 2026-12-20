@@ -1,6 +1,6 @@
 // TuneIn is the station directory. This module holds provider-neutral pieces:
 // stream resolution, caching, rate limiting, and JSON responses.
-import { getTuneInLocalStations, getTuneInStreamUrls, searchTuneIn } from './tunein.js';
+import { getTuneInCategoryStations, getTuneInLocalStations, getTuneInStreamUrls, searchTuneIn } from './tunein.js';
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 6000;
@@ -286,23 +286,12 @@ export async function apiResponse(action, headers = {}) {
   }
 }
 
-// Each category maps to search terms; results for every term are interleaved
-// so a category isn't dominated by one genre.
-const CATEGORY_TAGS = {
-  music: ['pop', 'rock', 'jazz', 'electronic', 'classical', 'hip hop'],
-  talk: ['talk', 'news', 'public radio', 'comedy'],
-  sports: ['sports', 'football', 'basketball'],
-};
-
 export async function browseCategory(category, location) {
   // The route rounds coordinates before calling us.
   if (category === 'local') {
     return getTuneInLocalStations(location.latitude, location.longitude);
   }
 
-  const tags = CATEGORY_TAGS[category];
-  const settled = await Promise.allSettled(tags.map(tag => searchTuneIn(tag, 20)));
-  const buckets = settled.filter(result => result.status === 'fulfilled').map(result => result.value);
-  if (!buckets.length) throw settled[0].reason;
-  return interleave(buckets, 120);
+  // Genre results are interleaved so a category isn't dominated by one genre.
+  return interleave(await getTuneInCategoryStations(category), 120);
 }
