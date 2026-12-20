@@ -284,7 +284,10 @@ export async function apiResponse(action, headers = {}) {
     if (error instanceof StationNotFound) {
       return jsonResponse({ error: 'That station is no longer listed.' }, 404);
     }
-    return jsonResponse({ error: 'Station directories are unavailable right now.' }, 502);
+    if (error?.name === 'TimeoutError') {
+      return jsonResponse({ error: 'The station directory took too long to respond.' }, 504);
+    }
+    return jsonResponse({ error: 'The station directory is unavailable right now.' }, 502);
   }
 }
 
