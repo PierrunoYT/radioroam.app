@@ -182,7 +182,14 @@ export async function resolveStreamCandidates(url, depth = 0, budget = { fetches
   if (depth >= 2 || !suffix || budget.fetches >= MAX_PLAYLIST_FETCHES) return [url];
 
   budget.fetches += 1;
-  const text = await fetchPlaylistText(url);
+  let text = await fetchPlaylistText(url);
+  // TuneIn's itemUrlScheme=secure rewrites playlist URLs to HTTPS even on
+  // hosts without a valid certificate. The playlist is only read server-side,
+  // so retry it over HTTP; the streams it lists are returned as published.
+  if (text === null && url.startsWith('https://') && budget.fetches < MAX_PLAYLIST_FETCHES) {
+    budget.fetches += 1;
+    text = await fetchPlaylistText(`http://${url.slice('https://'.length)}`);
+  }
   if (text === null) return [url];
   if (suffix === '.m3u8' && HLS_MANIFEST_MARKERS.some(marker => text.includes(marker))) return [url];
 
