@@ -105,6 +105,7 @@ export async function onRequestGet({ params, request, env }) {
     `data-title="${escapeHtml(label)}">${stations.length ? scriptJson(stations) : ''}</script>`;
 
   const shell = await env.ASSETS.fetch(new URL('/', request.url));
+  if (!shell.ok) return shell;
   const page = withGenreLinks(new HTMLRewriter(), genre.slug)
     .on('title', { element: element => element.setInnerContent(title) })
     .on('meta[name="description"]', setContent(genre.description))
