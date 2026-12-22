@@ -24,6 +24,8 @@ let hlsLoadPromise = null;
 let tuneRequest = 0;
 // The tuneRequest whose stream is loaded; differs while a tune is in flight.
 let loadedRequest = 0;
+// The station whose stream is loaded; lags currentStation while tuning.
+let loadedStationId = null;
 let listRequest = 0;
 let showingFavorites = false;
 
@@ -301,6 +303,7 @@ async function tuneStation(station, autoplay = true) {
     if (!streamCandidates.length) throw new Error('No playable stream was found.');
     streamCandidateIndex = 0;
     loadedRequest = request;
+    loadedStationId = station.id;
     shouldBePlaying = autoplay;
     await setSource(streamCandidates[streamCandidateIndex], request);
     if (request !== tuneRequest) return;
@@ -319,6 +322,7 @@ function stopAudio() {
   teardownHls();
   streamCandidates = [];
   streamCandidateIndex = -1;
+  loadedStationId = null;
   shouldBePlaying = false;
   audio.pause();
   audio.removeAttribute('src');
@@ -371,6 +375,14 @@ async function attachHls(url, request = tuneRequest) {
   hls.loadSource(url);
   hls.attachMedia(audio);
   return maybePlay();
+}
+
+// Retune when nothing is loaded (a failed tune) or when the loaded stream is
+// a previous station whose replacement was cancelled mid-tune by a pause.
+function resumePlayback() {
+  if ((!audio.src && !hls) || loadedStationId !== currentStation.id) return tuneStation(currentStation);
+  shouldBePlaying = true;
+  audio.play().catch(error => showToast(error.message));
 }
 
 // Pausing cancels a tune still in flight so it can't start playing, but keeps
@@ -535,15 +547,8 @@ playButton.addEventListener('click', () => {
     if (!stations.length) return showToast('Choose a station first.');
     return selectStation(0);
   }
-  // A failed tune leaves nothing loaded; retry the station instead of
-  // surfacing the browser's "no supported sources" error.
-  if (!audio.src && !hls) return tuneStation(currentStation);
-  if (audio.paused) {
-    shouldBePlaying = true;
-    audio.play().catch(error => showToast(error.message));
-  } else {
-    pausePlayback();
-  }
+  if (audio.paused) resumePlayback();
+  else pausePlayback();
 });
 document.querySelector('#previous').addEventListener('click', () => step(-1));
 document.querySelector('#next').addEventListener('click', () => step(1));
@@ -608,12 +613,7 @@ if ('mediaSession' in navigator) {
         if (stations.length) selectStation(0);
         return;
       }
-      if (!audio.src && !hls) {
-        tuneStation(currentStation);
-        return;
-      }
-      shouldBePlaying = true;
-      audio.play().catch(error => showToast(error.message));
+      resumePlayback();
     },
     pause: pausePlayback,
     previoustrack: () => step(-1),
