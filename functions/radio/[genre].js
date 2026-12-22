@@ -135,7 +135,11 @@ export async function onRequestGet({ params, request, env }) {
     .transform(shell);
 
   const headers = rewrittenHeaders(page);
-  headers.set('cache-control', 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
+  // A page rendered without stations (upstream failure) must not be cached,
+  // or crawlers and caches keep the empty list long after TuneIn recovers.
+  headers.set('cache-control', stations.length
+    ? 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400'
+    : 'no-store');
   return new Response(page.body, { status: 200, headers });
 }
 
