@@ -7,7 +7,7 @@ const ORIGIN = 'https://radioroam.app';
 // lastmod: their station lists change continuously.
 const STATIC_PAGES = [
   { path: '/', lastmod: '2026-12-20' },
-  { path: '/privacy', lastmod: '2026-12-20' },
+  { path: '/privacy', lastmod: '2026-12-22' },
   { path: '/terms', lastmod: '2026-12-20' },
 ];
 

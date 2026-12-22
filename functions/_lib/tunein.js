@@ -88,14 +88,16 @@ function collectStations(items, output, normalize, depth = 0) {
   }
 }
 
-export async function searchTuneIn(query, limit = 60) {
-  const payload = await getJson(API_URL, {
+export async function searchTuneIn(query, location = null, limit = 60) {
+  const params = {
     fullTextSearch: 'true',
     filter: 's',
     version: '1.3',
     query,
     limit: String(Math.max(1, Math.min(limit, 100))),
-  });
+  };
+  if (location) params.latlon = `${location.latitude},${location.longitude}`;
+  const payload = await getJson(API_URL, params);
   const stations = [];
   // Keep TuneIn's relevance order; sorting by followers buried exact matches.
   collectStations(payload?.Items, stations, toStation);

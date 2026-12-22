@@ -46,7 +46,10 @@ denied or unavailable, the Pages Function uses Cloudflare's IP-based
 
 TuneIn discovery uses `profiles?fullTextSearch=true&filter=s&version=1.3`, which
 returns structured station entries rather than a mixture of stations, shows, and
-podcasts. Only live, free, playable station entries are included. **Near me**
+podcasts. Only live, free, playable station entries are included. Searches pass
+the listener's Cloudflare IP location rounded to whole degrees as `latlon`;
+without it TuneIn answers requests from Cloudflare's network with only a handful
+of results. **Near me**
 instead uses `categories/local` with coordinates rounded to two decimal places
 (roughly one kilometer). The browser requests location access only after the
 listener selects that category, and exact GPS coordinates never leave the browser.

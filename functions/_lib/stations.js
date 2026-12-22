@@ -36,8 +36,8 @@ function interleave(buckets, limit) {
   return merged;
 }
 
-export function search(query, limit = 100) {
-  return searchTuneIn(query, limit);
+export function search(query, location = null, limit = 100) {
+  return searchTuneIn(query, location, limit);
 }
 
 // TuneIn's stream URLs sometimes point at a playlist file rather than raw
