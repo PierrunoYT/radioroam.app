@@ -382,7 +382,9 @@ async function attachHls(url, request = tuneRequest) {
 function resumePlayback() {
   if ((!audio.src && !hls) || loadedStationId !== currentStation.id) return tuneStation(currentStation);
   shouldBePlaying = true;
-  audio.play().catch(error => showToast(error.message));
+  // A paused live stream resumes from a stale buffer, or stalls once the
+  // server drops the idle connection; reload it to rejoin the broadcast.
+  setSource(streamCandidates[streamCandidateIndex], tuneRequest).catch(error => showToast(error.message));
 }
 
 // Pausing cancels a tune still in flight so it can't start playing, but keeps
