@@ -22,6 +22,8 @@ let shouldBePlaying = false;
 let hls = null;
 let hlsLoadPromise = null;
 let tuneRequest = 0;
+// The tuneRequest whose stream is loaded; differs while a tune is in flight.
+let loadedRequest = 0;
 let listRequest = 0;
 let showingFavorites = false;
 
@@ -298,6 +300,7 @@ async function tuneStation(station, autoplay = true) {
     streamCandidates = candidates.map(safeRemoteUrl).filter(Boolean);
     if (!streamCandidates.length) throw new Error('No playable stream was found.');
     streamCandidateIndex = 0;
+    loadedRequest = request;
     shouldBePlaying = autoplay;
     await setSource(streamCandidates[streamCandidateIndex], request);
     if (request !== tuneRequest) return;
@@ -368,6 +371,14 @@ async function attachHls(url, request = tuneRequest) {
   hls.loadSource(url);
   hls.attachMedia(audio);
   return maybePlay();
+}
+
+// Pausing cancels a tune still in flight so it can't start playing, but keeps
+// a loaded stream's request current: its error handling must survive a resume.
+function pausePlayback() {
+  if (loadedRequest !== tuneRequest) tuneRequest += 1;
+  shouldBePlaying = false;
+  audio.pause();
 }
 
 function handleStreamError(request = tuneRequest) {
@@ -531,9 +542,7 @@ playButton.addEventListener('click', () => {
     shouldBePlaying = true;
     audio.play().catch(error => showToast(error.message));
   } else {
-    tuneRequest += 1;
-    shouldBePlaying = false;
-    audio.pause();
+    pausePlayback();
   }
 });
 document.querySelector('#previous').addEventListener('click', () => step(-1));
@@ -606,11 +615,7 @@ if ('mediaSession' in navigator) {
       shouldBePlaying = true;
       audio.play().catch(error => showToast(error.message));
     },
-    pause: () => {
-      tuneRequest += 1;
-      shouldBePlaying = false;
-      audio.pause();
-    },
+    pause: pausePlayback,
     previoustrack: () => step(-1),
     nexttrack: () => step(1),
   };
