@@ -28,7 +28,7 @@
     "wrangler": "^4.121.0"
   },
   "allowScripts": {
-    "esbuild@0.28.1": true,
-    "workerd@1.20260804.1": true
+    "esbuild@0.28.2": true,
+    "workerd@1.20261217.1": true
   }
 }
