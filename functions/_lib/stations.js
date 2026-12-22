@@ -105,7 +105,10 @@ function isInternalHost(hostname) {
     return true;
   }
   if (host.includes(':')) {
-    return host === '::1' || host === '::' || /^(fc|fd|fe[89ab])/.test(host) || host.startsWith('::ffff:');
+    // `::…` covers loopback, unspecified, IPv4-mapped and IPv4-compatible
+    // forms; NAT64 and 6to4 prefixes can also embed an internal IPv4 address.
+    return host.startsWith('::') || /^(fc|fd|fe[89ab])/.test(host) ||
+      host.startsWith('64:ff9b:') || host.startsWith('2002:');
   }
   const octets = host.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
   if (!octets) return false;
